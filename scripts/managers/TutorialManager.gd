@@ -17,7 +17,9 @@ const STEPS: Array = [
 	{"id": "open_build", "title": "Build something",
 	 "text": "Open the Build menu.", "target": "CanvasLayer/HUD/Panel/VBox/BuildButton"},
 	{"id": "build_camp", "title": "A Logging Camp",
-	 "text": "Build a Logging Camp — it needs no materials, and its wood pays for everything else. Buildings must face a road.", "target": ""},
+	 "text": "Build a Logging Camp — it needs no materials, and its wood pays for everything else. You can build on any grass.", "target": ""},
+	{"id": "connect_road", "title": "Pave the way",
+	 "text": "Workers who cross the grass to get to work are unhappy, and visitors dislike it too. Open Build → Roads and paint a road from your streets to the camp — roads grow out from the forest entrance.", "target": ""},
 	{"id": "arrival", "title": "A traveller at the gates",
 	 "text": "Someone wants to settle here! Open the arrivals and welcome them in.", "target": "CanvasLayer/HUD/ArrivalsButton"},
 	{"id": "assign", "title": "Put them to work",
@@ -40,6 +42,7 @@ signal finished()
 func _ready() -> void:
 	SignalBus.open_build_menu.connect(func(): _achieve("open_build"))
 	BuildingManager.building_placed.connect(_on_building_placed)
+	RoadManager.road_painted.connect(func(_c, _t): _check_camp_road())
 	CitizenManager.citizen_arrived.connect(func(_n): _achieve("arrival"))
 	CitizenManager.citizen_assigned.connect(func(_n, _b): _achieve("assign"))
 	EconomyManager.day_settled.connect(func(_r, _w, _p): _achieve("payday"))
@@ -48,6 +51,15 @@ func _ready() -> void:
 func _on_building_placed(b: PlacedBuilding) -> void:
 	if b.building_id == "logging_camp":
 		_achieve("build_camp")
+		_check_camp_road()
+
+# Done as soon as a logging camp has a road touching it — including when the
+# player placed it beside one in the first place.
+func _check_camp_road() -> void:
+	for b in BuildingManager.get_buildings_of_type("logging_camp"):
+		if MapManager.has_road_access(b):
+			_achieve("connect_road")
+			return
 
 func start() -> void:
 	active = true

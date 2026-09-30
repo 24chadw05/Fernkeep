@@ -78,9 +78,18 @@ func _ready() -> void:
 			city_happiness = CitizenManager.calculate_city_happiness()
 			return
 
-	# No save at all: a first-ever launch — exactly who the tutorial is for.
+	# No usable save: a first-ever launch, or a slot from before the current map.
+	# Either way it's a true new game — and the managers may still hold another
+	# slot's state if we got here by switching slots, so wipe them first.
+	PrestigeManager.reset()
+	_reset_managers()
 	_start_fresh()
-	TutorialManager.start()
+	if SaveManager.rejected_old_save:
+		SaveManager.rejected_old_save = false
+		SignalBus.show_notification_timed.emit(
+			"That city was built on the old map, which no longer exists — a new town has been founded. (Your old save was kept as a backup.)", 6.0)
+	else:
+		TutorialManager.start()
 
 func _reset_managers() -> void:
 	EconomyManager.gold          = 0.0
@@ -112,12 +121,17 @@ func _reset_managers() -> void:
 	NewsManager.reset()
 	CookingManager.reset()
 	TutorialManager.reset()
+	MapManager.reset()
 
-# Candidate plots for scenario buildings — spaced to clear the town hall and
-# fit up to 5x4 footprints. Filled in order; invalid/overlapping ones skipped.
+# The starting town. The dirt road comes out of the forest at the entrance and
+# runs south to a main street; the Town Hall stands beside the entrance road,
+# and each scenario's buildings line the south side of the main street (fits
+# footprints up to 6 wide). Filled in order; invalid/overlapping ones skipped.
+const _MAIN_STREET_Y: int = 3
+const _MAIN_STREET_X := Vector2i(-16, 16)
+const _TOWN_HALL_ORIGIN := Vector2i(1, -5)
 const _START_PLOTS: Array = [
-	Vector2i(-14, 1), Vector2i(-8, 1), Vector2i(6, 1), Vector2i(12, 1),
-	Vector2i(-14, 7), Vector2i(-8, 7), Vector2i(6, 7), Vector2i(12, 7),
+	Vector2i(-15, 4), Vector2i(-8, 4), Vector2i(2, 4), Vector2i(9, 4),
 ]
 
 func _start_fresh() -> void:
@@ -130,13 +144,21 @@ func _start_fresh() -> void:
 
 	var bg = get_node_or_null("BuildGrid")
 
-	var th = BuildingManager.place_building_free("town_hall", Vector2i.ZERO)
+	var th = BuildingManager.place_building_free("town_hall", _TOWN_HALL_ORIGIN)
 	if th and bg:
 		bg.occupy_cells(th.grid_origin, th.get_size(), th.id)
 
-	# A starter dirt road running across the settlement
-	for dx in range(-16, 18):
-		RoadManager.paint(Vector2i(dx, 5), "dirt")
+	# The road out of the forest, and the main street it meets
+	for y in range(MapLayout.ENTRANCE.y, _MAIN_STREET_Y):
+		RoadManager.paint(Vector2i(MapLayout.ENTRANCE.x, y), "dirt")
+	for x in range(_MAIN_STREET_X.x, _MAIN_STREET_X.y + 1):
+		RoadManager.paint(Vector2i(x, _MAIN_STREET_Y), "dirt")
+
+	# The Trade Port comes with the coast: broken until the player repairs it
+	var port = BuildingManager.place_building_free("trade_port", MapLayout.PORT_ORIGIN, "", 0)
+	if port and bg:
+		bg.occupy_cells(port.grid_origin, port.get_size(), port.id)
+	_sync_port_visuals()
 
 	# Signature buildings for the chosen start, dropped into the first free plots
 	var plot_idx = 0
@@ -262,6 +284,7 @@ func _on_building_removed(building: PlacedBuilding) -> void:
 		build_grid.free_cells(building.grid_origin, building.get_size())
 
 func _on_building_moved(building: PlacedBuilding, _old_origin: Vector2i) -> void:
+	MapManager.buildings_changed()   # paths route around the new footprint
 	var container = get_node_or_null("Buildings")
 	if container:
 		var node = container.get_node_or_null(building.id)
@@ -277,6 +300,9 @@ func _on_building_placed(building: PlacedBuilding) -> void:
 # permanently grants the city an extra building plot (BuildingManager counts them).
 func _on_building_upgraded(building: PlacedBuilding) -> void:
 	_refresh_building_node(building)
+	if building.building_id == "trade_port" and building.level == 1 and building.tier == 1:
+		_sync_port_visuals()
+		SignalBus.show_notification.emit("The Trade Port is repaired and open for trade!")
 	if building.building_id != "town_hall" and building.get_global_level() >= BuildingManager.MAX_GLOBAL_LEVEL:
 		SignalBus.show_notification.emit(
 			"%s mastered! The city expands — +1 building plot." % building.get_display_name()
@@ -510,4 +536,11 @@ func _rebuild_visuals_from_save() -> void:
 		_spawn_citizen_node(npc)
 	for cell in RoadManager.road_cells:
 		_spawn_road_node(cell, RoadManager.road_cells[cell])
+	_sync_port_visuals()
 	print("[GameManager] Visuals rebuilt from save.")
+
+# The boardwalk out to the port is rotten until the port is repaired.
+func _sync_port_visuals() -> void:
+	var world = get_node_or_null("TileMap")
+	if world and world.has_method("set_port_repaired"):
+		world.set_port_repaired(BuildingManager.has_working_trade_port())

@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# The clock only runs once the city actually has a trade port
-	if not BuildingManager.has_building_type("trade_port"):
+	if not BuildingManager.has_working_trade_port():
 		return
 	time_left -= delta
 	if time_left <= 0.0:

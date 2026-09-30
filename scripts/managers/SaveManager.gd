@@ -3,7 +3,10 @@ extends Node
 const SLOT_COUNT = 3
 const LEGACY_SAVE = "user://fernkeep_save.json"
 const SETTINGS_PATH = "user://fernkeep_settings.json"
-const CURRENT_VERSION = 18
+const CURRENT_VERSION = 19
+# Saves older than this were built on the old 250x250 map, which no longer
+# exists; they're set aside (never deleted) and the slot starts a new town.
+const FIRST_NEW_MAP_VERSION = 19
 
 var active_slot: int = 1
 var pending_new_game: bool = false
@@ -15,6 +18,8 @@ var last_save_timestamp: int = 0  # unix time of the save we just loaded
 # Camera view from the last load. The camera lives in the scene, not here, so it
 # applies this itself when game_loaded fires (see CameraController).
 var camera_state: Dictionary = {}
+# Set when load_game refused a pre-new-map save, so GameManager can explain.
+var rejected_old_save: bool = false
 
 var settings: Dictionary = {
 	"autosave": true,
@@ -154,6 +159,7 @@ func save(slot: int = -1, is_autosave: bool = false) -> void:
 		"news": NewsManager.to_dict(),
 		"cooking": CookingManager.to_dict(),
 		"tutorial": TutorialManager.to_dict(),
+		"map": MapManager.to_dict(),
 	}
 	if _write_atomically(get_slot_path(s), JSON.stringify(data, "\t")):
 		print("[SaveManager] Saved slot %d (v%d)." % [s, CURRENT_VERSION])
@@ -207,8 +213,17 @@ func load_game(slot: int = -1) -> bool:
 			DirAccess.rename_absolute(path, path + ".corrupt")
 		push_warning("[SaveManager] Slot %d was damaged; restored from its backup." % s)
 		call_deferred("_notify_restored_from_backup")
-	last_save_timestamp = int(data.get("timestamp", 0))
 	var version = int(data.get("version", 1))
+	if version < FIRST_NEW_MAP_VERSION:
+		var aside: String = path + ".old-map-v%d" % version
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(aside)
+			DirAccess.rename_absolute(path, aside)
+		DirAccess.remove_absolute(path + ".bak")   # the .bak is the same old-map city
+		push_warning("[SaveManager] Slot %d is from the old map (v%d); kept as %s." % [s, version, aside])
+		rejected_old_save = true
+		return false
+	last_save_timestamp = int(data.get("timestamp", 0))
 
 	if version < 2:
 		data["time"] = {}
@@ -286,6 +301,7 @@ func load_game(slot: int = -1) -> bool:
 	NewsManager.from_dict(data.get("news", {}))
 	CookingManager.from_dict(data.get("cooking", {}))
 	TutorialManager.from_dict(data.get("tutorial", {}))
+	MapManager.from_dict(data.get("map", {}))
 
 	print("[SaveManager] Loaded slot %d (v%d → v%d)." % [s, version, CURRENT_VERSION])
 	emit_signal("game_loaded")

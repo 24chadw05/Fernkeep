@@ -1,7 +1,6 @@
 extends Node2D
 
 const TILE_SIZE   = 64
-const MAP_SIZE    = 125
 const DRAG_THRESHOLD = 8.0  # screen pixels before a press becomes a drag
 
 var grid: Dictionary = {}
@@ -44,6 +43,9 @@ var _road_erasing: bool = false  # true while left mouse held in erase mode
 var grid_color:    Color = Color(0.35, 0.35, 0.35, 0.22)
 var valid_color:   Color = Color(0.0,  1.0,  0.0,  0.30)
 var invalid_color: Color = Color(1.0,  0.0,  0.0,  0.30)
+# Placeable, but nothing connects it to a road yet: its workers will cross the
+# grass (and be unhappy about it) until the player builds one.
+var no_road_color: Color = Color(1.0,  0.72, 0.1,  0.34)
 var road_preview_color: Color = Color(0.60, 0.42, 0.18, 0.50)
 var road_erase_color:   Color = Color(1.0,  0.15, 0.15, 0.55)
 
@@ -102,27 +104,29 @@ func _draw() -> void:
 	# Building placement preview (hidden while hovering the build menu)
 	if is_build_mode and pending_building_id != "" and not _mouse_on_ui:
 		var ok = is_footprint_valid(hover_cell, building_size)
-		var has_road = not _placement_needs_road(pending_building_id) or RoadManager.has_road_in_front(hover_cell, building_size)
-		var placement_ok = ok and has_road
+		var tint = invalid_color
+		if ok:
+			var decor = DataManager.get_building(pending_building_id).get("category", "") == "decor"
+			tint = valid_color if decor or _footprint_touches_road(hover_cell, building_size) else no_road_color
 		for dx in range(building_size.x):
 			for dy in range(building_size.y):
 				var cell = hover_cell + Vector2i(dx, dy)
 				draw_rect(
 					Rect2(Vector2(cell.x * TILE_SIZE, cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-					valid_color if placement_ok else invalid_color, true
+					tint, true
 				)
 
 	# Road paint preview
 	if is_road_mode and not _mouse_on_ui:
-		if not grid.has(hover_cell) and is_buildable(hover_cell.x, hover_cell.y):
+		if not grid.has(hover_cell) and MapLayout.is_road_paintable(hover_cell):
 			draw_rect(
 				Rect2(Vector2(hover_cell.x * TILE_SIZE, hover_cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-				road_preview_color, true
+				road_preview_color if _joins_road_network(hover_cell) else invalid_color, true
 			)
 
 	# Road erase preview
 	if is_road_erase_mode and not _mouse_on_ui:
-		if RoadManager and RoadManager.is_road(hover_cell):
+		if RoadManager and RoadManager.is_road(hover_cell) and hover_cell != MapLayout.ENTRANCE:
 			draw_rect(
 				Rect2(Vector2(hover_cell.x * TILE_SIZE, hover_cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
 				road_erase_color, true
@@ -209,7 +213,8 @@ func _input(event: InputEvent) -> void:
 	# Track mouse movement to confirm a drag once threshold is exceeded
 	if event is InputEventMouseMotion:
 		if drag_building != null and not drag_confirmed:
-			if grid_visible and (event.position as Vector2).distance_to(drag_press_screen) > DRAG_THRESHOLD:
+			if grid_visible and drag_building.building_id != "trade_port" \
+					and (event.position as Vector2).distance_to(drag_press_screen) > DRAG_THRESHOLD:
 				drag_confirmed = true
 				_set_drag_node_opacity(0.35)
 				get_viewport().set_input_as_handled()
@@ -234,7 +239,7 @@ func _input(event: InputEvent) -> void:
 					SignalBus.open_market_panel.emit(drag_building)
 				elif drag_building.building_id == "magic_tower":
 					SignalBus.open_magic_tower_panel.emit(drag_building)
-				elif drag_building.building_id == "trade_port":
+				elif drag_building.building_id == "trade_port" and not drag_building.is_broken():
 					SignalBus.open_trade_port_panel.emit(drag_building)
 				elif drag_building.building_id == "guild_hall":
 					SignalBus.open_guild_hall_panel.emit(drag_building)
@@ -321,17 +326,28 @@ func cancel_road_erase_mode() -> void:
 	queue_redraw()
 
 func _erase_road_at_hover() -> void:
+	if hover_cell == MapLayout.ENTRANCE:
+		return   # the town's road network is rooted at the entrance — keep it
 	if RoadManager and RoadManager.is_road(hover_cell):
 		RoadManager.erase(hover_cell)
 
 func _paint_road_at_hover() -> void:
 	var cell := _mouse_to_cell()
-	if not is_buildable(cell.x, cell.y):
-		return
+	if not MapLayout.is_road_paintable(cell):
+		return   # grass and beach only — not the sea, forest or cliffs
 	if grid.has(cell):
 		return  # don't paint over buildings
 	if RoadManager.get_road_type_at(cell) == current_road_type:
 		return  # already this exact road — no double charge
+	# Roads grow out from the entrance: a new tile has to join the network.
+	# (Re-surfacing an existing road tile is always fine.)
+	if not _joins_road_network(cell):
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _last_road_warn > 1200:
+			_last_road_warn = now_ms
+			SignalBus.show_notification_timed.emit(
+				"Roads have to connect to an existing road — the forest entrance, your streets, or the port boardwalk.", 1.8)
+		return
 	# Paved roads cost materials per tile; skip (with a throttled toast) if broke
 	var cost: Dictionary = RoadManager.get_road_cost(current_road_type)
 	if not cost.is_empty():
@@ -435,17 +451,31 @@ func toggle_build_mode() -> void:
 	SignalBus.build_mode_active = is_build_mode
 	queue_redraw()
 
-func _placement_needs_road(building_id: String) -> bool:
-	if building_id == "town_hall":
-		return false
-	return DataManager.get_building(building_id).get("needs_road", true)
+# A road (or the natural paths) touching any side of this footprint?
+func _footprint_touches_road(origin: Vector2i, size: Vector2i) -> bool:
+	for x in range(origin.x - 1, origin.x + size.x + 1):
+		for y in range(origin.y - 1, origin.y + size.y + 1):
+			var inside = x >= origin.x and x < origin.x + size.x and y >= origin.y and y < origin.y + size.y
+			var corner = (x == origin.x - 1 or x == origin.x + size.x) and (y == origin.y - 1 or y == origin.y + size.y)
+			if not inside and not corner and MapManager.is_road_like(Vector2i(x, y)):
+				return true
+	return false
 
+# A new road tile has to touch an existing road — a player-built one, the
+# entrance, or the port boardwalk, which is a fixed road of its own.
+func _joins_road_network(cell: Vector2i) -> bool:
+	if RoadManager.is_road(cell) or cell == MapLayout.ENTRANCE:
+		return true
+	if not RoadManager.road_neighbours(cell).is_empty():
+		return true
+	for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		if MapLayout.is_boardwalk_cell(cell + d):
+			return true
+	return false
+
+# Buildings can go on any grass. Road access isn't required — but without a
+# road their workers walk over the grass and are unhappy about it (NPCMovement).
 func _commit_placement() -> void:
-	# Buildings need a road in front; decor (needs_road=false) can go anywhere
-	if _placement_needs_road(pending_building_id):
-		if not RoadManager.has_road_in_front(hover_cell, building_size):
-			SignalBus.show_notification.emit("A road must be placed in front of this building first!")
-			return
 
 	var placed = BuildingManager.place_building(pending_building_id, hover_cell, pending_sprite_path)
 	if placed:
@@ -467,7 +497,7 @@ func update_hover() -> void:
 # ── Grid data ─────────────────────────────────────────────────────────────────
 
 func is_buildable(x: int, y: int) -> bool:
-	return abs(x) <= MAP_SIZE and abs(y) <= MAP_SIZE
+	return MapLayout.is_buildable(Vector2i(x, y))
 
 func is_footprint_valid(origin: Vector2i, size: Vector2i) -> bool:
 	for dx in range(size.x):

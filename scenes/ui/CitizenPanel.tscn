@@ -127,6 +127,7 @@ theme_override_font_sizes/font_size = 24
 [node name="HappinessLabel" type="Label" parent="Panel/Right/Detail"]
 text = "Happiness: 100 / 100"
 theme_override_font_sizes/font_size = 24
+autowrap_mode = 3
 
 [node name="DaysLabel" type="Label" parent="Panel/Right/Detail"]
 text = "Days in town: 0"

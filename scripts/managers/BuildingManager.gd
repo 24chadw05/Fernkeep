@@ -9,7 +9,10 @@ signal building_removed(building: PlacedBuilding)
 signal income_tick(total: float)
 signal resource_produced(building_id: String, resource_id: String, amount: float)
 
-func place_building_free(building_id: String, grid_origin: Vector2i, sprite_path: String = "") -> PlacedBuilding:
+# start_level 0 places a building "broken" (the coastal Trade Port starts that
+# way): it does nothing until upgraded to level 1 — its repair.
+func place_building_free(building_id: String, grid_origin: Vector2i, sprite_path: String = "",
+		start_level: int = 1) -> PlacedBuilding:
 	var data = DataManager.get_building(building_id)
 	if data.is_empty():
 		push_error("[BuildingManager] Unknown building: " + building_id)
@@ -19,7 +22,7 @@ func place_building_free(building_id: String, grid_origin: Vector2i, sprite_path
 	_next_id            += 1
 	building.building_id = building_id
 	building.tier        = 1
-	building.level       = 1
+	building.level       = start_level
 	building.grid_origin = grid_origin
 	building.sprite_path = sprite_path
 	placed_buildings.append(building)
@@ -339,15 +342,23 @@ func get_expansion_points() -> int:
 	return count
 
 func get_non_town_hall_count() -> int:
-	# Decor doesn't consume building slots
+	# Decor doesn't consume building slots, and nor does the coastal Trade Port —
+	# it comes with the map rather than being built on a plot.
 	var count = 0
 	for b in placed_buildings:
-		if b.building_id == "town_hall":
+		if b.building_id == "town_hall" or b.building_id == "trade_port":
 			continue
 		if b.get_data().get("category", "") == "decor":
 			continue
 		count += 1
 	return count
+
+# The Trade Port exists from the start but only trades once it's repaired.
+func has_working_trade_port() -> bool:
+	for b in placed_buildings:
+		if b.building_id == "trade_port" and b.level >= 1:
+			return true
+	return false
 
 func get_all_buildings() -> Array:
 	return placed_buildings.duplicate()

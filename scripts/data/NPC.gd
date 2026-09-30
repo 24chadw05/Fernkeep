@@ -42,6 +42,8 @@ var amenity_bonus: float = 0.0    # town variety/decor/roads/pop (0 … +15)
 var comfort_bonus: float = 0.0    # savings buffer + funded hobby (0 … +22)
 var needs_penalty: float = 0.0    # skipped rent/food/kids/hobby (0 … +39)
 var treat_days: int = 0           # days left of cheer from a meal cooked for them
+var offroad_commute: bool = false # their last walk between home and work left the roads
+const OFFROAD_PENALTY: float = 10.0
 const TREAT_BONUS: float = 8.0
 
 # Status
@@ -63,6 +65,10 @@ func calculate_happiness() -> float:
 	base -= needs_penalty
 	if treat_days > 0:
 		base += TREAT_BONUS
+	# Trudging across the grass to work and back wears people down; a road
+	# between home and work fixes it (see NPCMovement).
+	if offroad_commute and is_employed and house_building_id != "":
+		base -= OFFROAD_PENALTY
 	happiness = clamp(base, 0.0, 100.0)
 	return happiness
 
@@ -114,6 +120,7 @@ func to_dict() -> Dictionary:
 		"comfort_bonus": comfort_bonus,
 		"needs_penalty": needs_penalty,
 		"treat_days": treat_days,
+		"offroad_commute": offroad_commute,
 	}
 
 func from_dict(data: Dictionary):
@@ -149,3 +156,4 @@ func from_dict(data: Dictionary):
 	comfort_bonus = float(data.get("comfort_bonus", 0.0))
 	needs_penalty = float(data.get("needs_penalty", 0.0))
 	treat_days = int(data.get("treat_days", 0))
+	offroad_commute = bool(data.get("offroad_commute", false))

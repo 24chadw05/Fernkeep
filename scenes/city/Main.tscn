@@ -34,6 +34,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/WelcomeBackPanel.tscn" id="34_welcomeback"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KitchenPanel.tscn" id="35_kitchen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TutorialOverlay.tscn" id="36_tutorial"]
+[ext_resource type="Script" path="res://scripts/systems/FootpathOverlay.gd" id="37_footpaths"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3pl5x"]
 texture = ExtResource("2_ground")
@@ -55,6 +56,17 @@ texture_region_size = Vector2i(64, 64)
 14:0/0 = 0
 15:0/0 = 0
 16:0/0 = 0
+17:0/0 = 0
+18:0/0 = 0
+19:0/0 = 0
+20:0/0 = 0
+21:0/0 = 0
+22:0/0 = 0
+23:0/0 = 0
+24:0/0 = 0
+25:0/0 = 0
+26:0/0 = 0
+27:0/0 = 0
 
 [sub_resource type="TileSet" id="TileSet_efwbf"]
 tile_size = Vector2i(64, 64)
@@ -239,6 +251,9 @@ script = ExtResource("5_vxy3g")
 
 [node name="BuildGrid" type="Node2D" parent="." unique_id=1215959002]
 script = ExtResource("6_lueha")
+
+[node name="Footpaths" type="Node2D" parent="."]
+script = ExtResource("37_footpaths")
 
 [node name="Roads" type="Node2D" parent="." unique_id=463017417]
 

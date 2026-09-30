@@ -45,6 +45,8 @@ func setup(building: PlacedBuilding) -> void:
 
 	# Use the chosen variant sprite if set, otherwise fall back to SPRITE_MAP default.
 	var sprite_path = building.sprite_path if building.sprite_path != "" else SPRITE_MAP.get(building.building_id, "")
+	if building.building_id == "trade_port" and building.is_broken():
+		sprite_path = "res://assets/buildings/Trade_Port_Broken.png"
 	if sprite_path != "" and ResourceLoader.exists(sprite_path):
 		$Visual.visible = false   # hide placeholder when a real sprite exists
 		$Border.visible = false   # no footprint shading — let the grass show through

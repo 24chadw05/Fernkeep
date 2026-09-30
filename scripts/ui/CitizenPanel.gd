@@ -121,6 +121,8 @@ func _show_citizen(npc: NPC) -> void:
 
 	npc.calculate_happiness()
 	happiness_label.text = "Happiness: %.0f / 100" % npc.happiness
+	if npc.offroad_commute and npc.is_employed and npc.house_building_id != "":
+		happiness_label.text += "   (−%d: walks to work across the grass — build a road between home and work)" % int(NPC.OFFROAD_PENALTY)
 	days_label.text = "Days in town: %d" % npc.days_in_town
 	_show_finances(npc)
 

@@ -1,9 +1,11 @@
 extends Node2D
 
 # A passing traveller from far-off lands — a horse-drawn carriage, a horse
-# rider, or someone leading a horse on a leash. They are NOT citizens: they
-# roam the road network for a while, then leave town again. Spawned by
-# GameManager in numbers that scale with the city's reputation.
+# rider, or someone leading a horse on a leash. They are NOT citizens: they come
+# in along the forest trail, visit one of the town's public buildings, and leave
+# the way they came. Spawned by GameManager in numbers that scale with
+# reputation. A visitor who has to leave the roads to reach their destination
+# costs the town a little reputation (MapManager.visitor_went_off_road).
 
 const TILE_SIZE: int = 64
 
@@ -15,26 +17,28 @@ const TYPE_FRAMES: Dictionary = {
 }
 const TYPES: Array = ["carriage", "rider", "leash"]
 
-var speed: float = 40.0
-var target_pos: Vector2 = Vector2.ZERO
-var wait_timer: float = 0.0
-var is_waiting: bool = false
-
+var speed: float = 60.0
 var traveller_type: String = "rider"
 var _frames: Array = []
 var _frame_idx: int = 0
 var _frame_timer: float = 0.0
 const FRAME_TIME: float = 0.35
 
-# Travellers pass through — after their visit they wander off and despawn.
-var lifetime: float = 45.0
-var _leaving: bool = false
+# A visit: in from the forest trail to one of the town's public buildings,
+# a stop there, then back out along the trail and away.
+const PUBLIC_BUILDINGS: Array = ["tavern", "market", "town_hall", "guild_hall", "magic_tower", "trade_port"]
+enum Leg { ARRIVING, VISITING, LEAVING }
+var leg: int = Leg.ARRIVING
+var _path: Array = []
+var _dwell: float = 0.0
+var _went_off_road: bool = false
+var _last_cell: Vector2i = Vector2i(-99999, -99999)
+var _destination_name: String = "town"
 
 @onready var sprite: Sprite2D = $Sprite
 
 func setup(type: String = "") -> void:
 	traveller_type = type if type in TYPES else TYPES[randi() % TYPES.size()]
-	lifetime = randf_range(35.0, 70.0)
 
 func _ready() -> void:
 	if traveller_type not in TYPES:
@@ -45,12 +49,27 @@ func _ready() -> void:
 			_frames.append(tex)
 	if sprite and not _frames.is_empty():
 		sprite.texture = _frames[0]
-	target_pos = position
-	_pick_new_target()
+	position = _cell_center(MapLayout.forest_gate())
+	_plan_arrival()
+
+func _plan_arrival() -> void:
+	var dest_cell := MapLayout.ENTRANCE + Vector2i(0, 3)   # nowhere to visit: just come in a little way
+	var options: Array = BuildingManager.placed_buildings.filter(func(b):
+		return b.building_id in PUBLIC_BUILDINGS and b.level >= 1
+	)
+	if not options.is_empty():
+		var b: PlacedBuilding = options[randi() % options.size()]
+		dest_cell = MapManager.door_cell(b)
+		_destination_name = b.get_display_name()
+	_path = MapManager.find_path(MapLayout.forest_gate(), dest_cell)
+	if _path.is_empty():
+		queue_free()   # can't get anywhere — don't strand a carriage in the woods
+		return
+	leg = Leg.ARRIVING
 
 func _process(delta: float) -> void:
 	# Frame animation (rotates between the type's pictures)
-	if _frames.size() > 1:
+	if _frames.size() > 1 and visible:
 		_frame_timer += delta
 		if _frame_timer >= FRAME_TIME:
 			_frame_timer = 0.0
@@ -58,44 +77,49 @@ func _process(delta: float) -> void:
 			if sprite:
 				sprite.texture = _frames[_frame_idx]
 
-	# Fade out and leave once the visit is over
-	lifetime -= delta
-	if lifetime <= 0.0:
-		_leaving = true
-		modulate.a = maxf(modulate.a - delta * 0.8, 0.0)
-		if modulate.a <= 0.05:
-			queue_free()
-			return
+	match leg:
+		Leg.ARRIVING:
+			if _walk(delta):
+				# Having to leave the roads to get here reflects on the town.
+				if _went_off_road:
+					MapManager.visitor_went_off_road(_destination_name)
+				leg = Leg.VISITING
+				_dwell = randf_range(6.0, 16.0)
+				visible = false            # inside, trading or having a pint
+		Leg.VISITING:
+			_dwell -= delta
+			if _dwell <= 0.0:
+				visible = true
+				_path = MapManager.find_path(_world_to_cell(position), MapLayout.forest_gate())
+				_went_off_road = false
+				leg = Leg.LEAVING
+				if _path.is_empty():
+					queue_free()
+		Leg.LEAVING:
+			if _walk(delta):
+				queue_free()               # back into the woods
 
-	if is_waiting:
-		wait_timer -= delta
-		if wait_timer <= 0.0:
-			is_waiting = false
-			_pick_new_target()
-		return
-
-	var dir := target_pos - position
-	if dir.length() < 6.0:
-		is_waiting = true
-		wait_timer = randf_range(0.4, 1.6)
-		return
-
-	position += dir.normalized() * speed * delta
-	if sprite and absf(dir.x) > 1.0:
+# Steps along _path; true once it's been walked to the end.
+func _walk(delta: float) -> bool:
+	if _path.is_empty():
+		return true
+	var next_cell: Vector2i = _path[0]
+	if next_cell != _last_cell:
+		_last_cell = next_cell
+		if not MapManager.is_road_like(next_cell):
+			_went_off_road = true
+			MapManager.add_wear(next_cell)
+	var target := _cell_center(next_cell)
+	var dir := target - position
+	var step := speed * delta
+	if dir.length() <= step:
+		position = target
+		_path.pop_front()
+	else:
+		position += dir.normalized() * step
+	if sprite and absf(dir.x) > 0.5:
 		sprite.flip_h = dir.x < 0
-
-# Travellers keep to the roads, hopping road tile to road tile.
-func _pick_new_target() -> void:
-	var cur := _world_to_cell(position)
-	if not RoadManager.is_road(cur):
-		var near = RoadManager.nearest_road_cell(cur)
-		target_pos = position if near == null else _cell_center(near)
-		return
-	var neighbours: Array = RoadManager.road_neighbours(cur)
-	if neighbours.is_empty():
-		target_pos = position
-		return
-	target_pos = _cell_center(neighbours[randi() % neighbours.size()])
+	return false
 
 func _world_to_cell(p: Vector2) -> Vector2i:
 	return Vector2i(int(floor(p.x / TILE_SIZE)), int(floor(p.y / TILE_SIZE)))

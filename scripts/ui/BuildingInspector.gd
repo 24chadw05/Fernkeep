@@ -112,6 +112,10 @@ func _populate(building: PlacedBuilding) -> void:
 
 	name_label.text = building.get_display_name()
 	tier_label.text = "Tier %d  •  Level %d  (Overall level %d)" % [building.tier, building.level, building.get_global_level()]
+	if building.is_broken():
+		tier_label.text = "Run down — repair it to open for trade"
+	# The coastal Trade Port belongs to the map: it can't be sold (or rebuilt).
+	sell_button.visible = building.building_id != "trade_port"
 
 	var base_income = building.get_income_per_minute()
 	var productivity = BuildingManager.get_productivity(building)
@@ -169,6 +173,13 @@ func _populate(building: PlacedBuilding) -> void:
 			next_tier += 1
 		upgrade_cost_label.text = "Upgrade to T%dL%d:  %.0f gold" % [next_tier, next_level, upgrade_cost]
 		upgrade_button.disabled = not EconomyManager.can_afford(upgrade_cost)
+	upgrade_button.text = "Repair" if building.is_broken() else "Upgrade"
+	if building.is_broken() and upgrade_cost >= 0:
+		var rc: Dictionary = DataManager.get_building_level_data(building.building_id, 1, 1).get("resource_cost", {})
+		var parts: Array = ["%.0f gold" % upgrade_cost]
+		for r in rc:
+			parts.append("%d %s" % [int(rc[r]), ResourceManager.get_item_label(r)])
+		upgrade_cost_label.text = "Repair:  " + "  +  ".join(PackedStringArray(parts))
 
 	_populate_residents(building)
 
@@ -648,9 +659,10 @@ func _show_upgrade_popup() -> void:
 		rows.append({"type": "unlock", "text": reward})
 
 	_popup.open(
-		"Upgrade %s  —  T%dL%d → T%dL%d" % [b.get_display_name(), b.tier, b.level, next_tier, next_level],
+		("Repair the %s" % b.get_data().get("name", b.building_id)) if b.is_broken() else \
+			("Upgrade %s  —  T%dL%d → T%dL%d" % [b.get_display_name(), b.tier, b.level, next_tier, next_level]),
 		rows,
-		"Upgrade  (%.0fg)" % gold_cost,
+		("Repair  (%.0fg)" if b.is_broken() else "Upgrade  (%.0fg)") % gold_cost,
 		func(): _execute_upgrade()
 	)
 

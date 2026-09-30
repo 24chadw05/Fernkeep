@@ -84,7 +84,13 @@ func get_display_name() -> String:
 	var spec = get_spec_info()
 	if not spec.is_empty():
 		return spec["label"]
+	if is_broken():
+		return "%s (Broken)" % get_data().get("name", building_id)
 	return get_data().get("name", building_id)
+
+# Level 0 = broken: placed by the map, unusable until repaired to level 1.
+func is_broken() -> bool:
+	return level <= 0
 
 func get_size() -> Vector2i:
 	var size = get_data().get("size", [1, 1])

@@ -3,7 +3,7 @@ extends Camera2D
 var is_dragging = false
 var min_zoom = 0.3
 var max_zoom = 4.0
-var map_limit = (125 + 25) * 64
+const TILE := 64
 
 func _ready():
 	# SaveManager finds the camera through this group when writing a save, and
@@ -60,8 +60,12 @@ func zoom_camera(factor: float):
 	var new_zoom = clamp(zoom.x * factor, min_zoom, max_zoom)
 	zoom = Vector2(new_zoom, new_zoom)
 
+# Keep the view inside MapLayout's viewing area: a strip of forest, cliff and
+# sea around the land, never past it (the treeline "can't be scrolled past").
+# If zoomed out further than the area is wide/tall, centre on it instead.
 func clamp_position():
-	var half_w = (get_viewport_rect().size.x / 2) / zoom.x
-	var half_h = (get_viewport_rect().size.y / 2) / zoom.x
-	position.x = clamp(position.x, -map_limit + half_w, map_limit - half_w)
-	position.y = clamp(position.y, -map_limit + half_h, map_limit - half_h)
+	var half := get_viewport_rect().size / 2.0 / zoom.x
+	var lo := Vector2(MapLayout.VIEW_MIN * TILE)
+	var hi := Vector2((MapLayout.VIEW_MAX + Vector2i.ONE) * TILE)
+	position.x = (lo.x + hi.x) / 2.0 if hi.x - lo.x <= half.x * 2.0 else clampf(position.x, lo.x + half.x, hi.x - half.x)
+	position.y = (lo.y + hi.y) / 2.0 if hi.y - lo.y <= half.y * 2.0 else clampf(position.y, lo.y + half.y, hi.y - half.y)

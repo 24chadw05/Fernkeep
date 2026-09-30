@@ -6,7 +6,7 @@ extends Control
 
 const SECTIONS: Array = [
 	{"label": "HOUSING & CIVIC", "ids": ["house"]},
-	{"label": "COMMERCE",        "ids": ["tavern", "market", "trade_port", "guild_hall"]},
+	{"label": "COMMERCE",        "ids": ["tavern", "market", "guild_hall"]},   # the Trade Port comes with the coast
 	{"label": "INDUSTRY",        "ids": ["farm", "logging_camp", "mining_operation", "blacksmith"]},
 	{"label": "MYSTIC",          "ids": ["magic_tower"]},
 ]

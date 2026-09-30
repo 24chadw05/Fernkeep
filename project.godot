@@ -41,6 +41,7 @@ GuildHallManager="*res://scripts/managers/GuildHallManager.gd"
 FestivalManager="*res://scripts/managers/FestivalManager.gd"
 NewsManager="*res://scripts/managers/NewsManager.gd"
 CookingManager="*res://scripts/managers/CookingManager.gd"
+MapManager="*res://scripts/managers/MapManager.gd"
 TutorialManager="*res://scripts/managers/TutorialManager.gd"
 AudioManager="*res://scripts/managers/AudioManager.gd"
 
