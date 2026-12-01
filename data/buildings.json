@@ -1797,9 +1797,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 1,
 			  "resource_production": {
-				"wood": 1
+				"wood": 2
 			  },
-			  "reward": "1 wood per worker per minute."
+			  "reward": "2 wood per worker per minute."
 			},
 			{
 			  "level": 2,
@@ -1808,9 +1808,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 1,
 			  "resource_production": {
-				"wood": 1.5
+				"wood": 3.0
 			  },
-			  "reward": "1.5 wood per worker per minute."
+			  "reward": "3 wood per worker per minute."
 			},
 			{
 			  "level": 3,
@@ -1821,9 +1821,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 3,
 			  "resource_production": {
-				"wood": 2
+				"wood": 4
 			  },
-			  "reward": "Extra slot. 2 wood per worker per minute."
+			  "reward": "Extra slot. 4 wood per worker per minute."
 			}
 		  ]
 		},
@@ -1844,9 +1844,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 3,
 			  "resource_production": {
-				"wood": 2.5
+				"wood": 5.0
 			  },
-			  "reward": "2.5 wood per worker per minute."
+			  "reward": "5 wood per worker per minute."
 			},
 			{
 			  "level": 2,
@@ -1858,9 +1858,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 4,
 			  "resource_production": {
-				"wood": 3
+				"wood": 6
 			  },
-			  "reward": "3 wood per worker per minute."
+			  "reward": "6 wood per worker per minute."
 			},
 			{
 			  "level": 3,
@@ -1872,10 +1872,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 4,
 			  "resource_production": {
-				"wood": 3.5,
+				"wood": 7.0,
 				"herbs": 0.5
 			  },
-			  "reward": "3.5 wood and 0.5 herbs per worker."
+			  "reward": "7 wood and 0.5 herbs per worker."
 			}
 		  ]
 		},
@@ -1897,10 +1897,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 5,
 			  "resource_production": {
-				"wood": 4.5,
+				"wood": 9.0,
 				"herbs": 1
 			  },
-			  "reward": "4.5 wood and 1 herb per worker."
+			  "reward": "9 wood and 1 herb per worker."
 			},
 			{
 			  "level": 2,
@@ -1913,10 +1913,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 5,
 			  "resource_production": {
-				"wood": 5.5,
+				"wood": 11.0,
 				"herbs": 1.5
 			  },
-			  "reward": "5.5 wood and 1.5 herbs per worker."
+			  "reward": "11 wood and 1.5 herbs per worker."
 			},
 			{
 			  "level": 3,
@@ -1929,10 +1929,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 6,
 			  "resource_production": {
-				"wood": 7,
+				"wood": 14,
 				"herbs": 2
 			  },
-			  "reward": "7 wood and 2 herbs per worker."
+			  "reward": "14 wood and 2 herbs per worker."
 			}
 		  ]
 		}
@@ -1983,9 +1983,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 1,
 			  "resource_production": {
-				"stone": 1
+				"stone": 2
 			  },
-			  "reward": "1 stone per worker per minute."
+			  "reward": "2 stone per worker per minute."
 			},
 			{
 			  "level": 2,
@@ -1994,9 +1994,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 1,
 			  "resource_production": {
-				"stone": 1.5
+				"stone": 3.0
 			  },
-			  "reward": "1.5 stone per worker per minute."
+			  "reward": "3 stone per worker per minute."
 			},
 			{
 			  "level": 3,
@@ -2007,9 +2007,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 3,
 			  "resource_production": {
-				"stone": 2
+				"stone": 4
 			  },
-			  "reward": "Extra slot. 2 stone per worker per minute."
+			  "reward": "Extra slot. 4 stone per worker per minute."
 			}
 		  ]
 		},
@@ -2030,9 +2030,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 3,
 			  "resource_production": {
-				"stone": 2.5
+				"stone": 5.0
 			  },
-			  "reward": "Mine carts. 2.5 stone per worker per minute."
+			  "reward": "Mine carts. 5 stone per worker per minute."
 			},
 			{
 			  "level": 2,
@@ -2044,9 +2044,9 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 4,
 			  "resource_production": {
-				"stone": 3
+				"stone": 6
 			  },
-			  "reward": "Deep shaft. 3 stone per worker per minute."
+			  "reward": "Deep shaft. 6 stone per worker per minute."
 			},
 			{
 			  "level": 3,
@@ -2058,10 +2058,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 4,
 			  "resource_production": {
-				"stone": 3.5,
+				"stone": 7.0,
 				"enchanted_ore": 0.1
 			  },
-			  "reward": "3.5 stone and traces of enchanted ore per worker."
+			  "reward": "7 stone and traces of enchanted ore per worker."
 			}
 		  ]
 		},
@@ -2083,10 +2083,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 5,
 			  "resource_production": {
-				"stone": 4.5,
+				"stone": 9.0,
 				"enchanted_ore": 0.3
 			  },
-			  "reward": "4.5 stone and 0.3 ore per worker."
+			  "reward": "9 stone and 0.3 ore per worker."
 			},
 			{
 			  "level": 2,
@@ -2099,10 +2099,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 5,
 			  "resource_production": {
-				"stone": 5.5,
+				"stone": 11.0,
 				"enchanted_ore": 0.6
 			  },
-			  "reward": "5.5 stone and 0.6 ore per worker."
+			  "reward": "11 stone and 0.6 ore per worker."
 			},
 			{
 			  "level": 3,
@@ -2115,10 +2115,10 @@
 			  "income_per_minute": 0,
 			  "staff_slots": 6,
 			  "resource_production": {
-				"stone": 7,
+				"stone": 14,
 				"enchanted_ore": 1
 			  },
-			  "reward": "Master mine. 7 stone and 1 ore per worker."
+			  "reward": "Master mine. 14 stone and 1 ore per worker."
 			}
 		  ]
 		}

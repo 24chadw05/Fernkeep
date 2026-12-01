@@ -10,7 +10,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/ArrivalsPanel.tscn" id="10_arrivalspanel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/CitizenPanel.tscn" id="11_citizenpanel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/BuildingInspector.tscn" id="12_inspector"]
-[ext_resource type="PackedScene" path="res://scenes/ui/BuildingQuickView.tscn" id="13_quickview"]
 [ext_resource type="PackedScene" uid="uid://bnlc2sppiy03m" path="res://scenes/ui/TownHallPanel.tscn" id="14_townhallpanel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/SpriteSelectPanel.tscn" id="15_sspanel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/EscapeMenu.tscn" id="16_escapemenu"]
@@ -110,8 +109,6 @@ grow_vertical = 2
 
 [node name="BuildingInspector" parent="CanvasLayer" unique_id=1219284780 instance=ExtResource("12_inspector")]
 layout_mode = 3
-
-[node name="BuildingQuickView" parent="CanvasLayer" unique_id=1355830684 instance=ExtResource("13_quickview")]
 
 [node name="TownHallPanel" parent="CanvasLayer" unique_id=979242802 instance=ExtResource("14_townhallpanel")]
 layout_mode = 3

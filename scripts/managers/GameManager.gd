@@ -123,16 +123,21 @@ func _reset_managers() -> void:
 	TutorialManager.reset()
 	MapManager.reset()
 
-# The starting town. The dirt road comes out of the forest at the entrance and
-# runs south to a main street; the Town Hall stands beside the entrance road,
-# and each scenario's buildings line the south side of the main street (fits
-# footprints up to 6 wide). Filled in order; invalid/overlapping ones skipped.
-const _MAIN_STREET_Y: int = 3
+# The starting town sits just south of the forest, where the trail comes out:
+# newcomers and travellers are seen walking in, and the town grows south toward
+# the beaches and the Trade Port. A short dirt road runs from the entrance to a
+# main street; the Town Hall stands beside that road, and each scenario's
+# buildings line the south side of the main street (fits footprints up to 6
+# wide). Filled in order; invalid/overlapping ones skipped.
+const _MAIN_STREET_Y: int = -38
 const _MAIN_STREET_X := Vector2i(-16, 16)
-const _TOWN_HALL_ORIGIN := Vector2i(1, -5)
+const _TOWN_HALL_ORIGIN := Vector2i(1, -46)
 const _START_PLOTS: Array = [
-	Vector2i(-15, 4), Vector2i(-8, 4), Vector2i(2, 4), Vector2i(9, 4),
+	Vector2i(-15, -37), Vector2i(-8, -37), Vector2i(2, -37), Vector2i(9, -37),
 ]
+# Where the camera looks on a fresh start: the main street, with the forest
+# entrance in view above it.
+const _START_VIEW_CELL := Vector2i(0, -41)
 
 func _start_fresh() -> void:
 	var scenario = PrestigeManager.get_scenario(PrestigeManager.start_scenario)
@@ -172,6 +177,13 @@ func _start_fresh() -> void:
 				if b and bg:
 					bg.occupy_cells(b.grid_origin, b.get_size(), b.id)
 				break
+
+	var cam = get_tree().get_first_node_in_group("save_camera")
+	if cam:
+		cam.position = Vector2(_START_VIEW_CELL) * 64.0 + Vector2(32, 32)
+		cam.zoom = Vector2(0.55, 0.55)   # wide enough to see the forest gate and the whole street
+		if cam.has_method("clamp_position"):
+			cam.clamp_position()
 
 	if PrestigeManager.prestige_count > 0:
 		SignalBus.show_notification.emit("Founded anew: %s  (Renown %.0f, +%.0f%% income)" % [

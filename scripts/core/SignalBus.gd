@@ -31,9 +31,6 @@ signal road_mode_started()
 signal road_mode_ended()
 signal cancel_road_mode_requested()
 
-# Building interaction
-signal building_selected(building: PlacedBuilding)
-
 # Build mode state (so BuildingNodes know not to fire clicks during placement)
 var build_mode_active: bool = false
 
