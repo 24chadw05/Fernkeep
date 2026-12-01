@@ -14,7 +14,7 @@ config/name="Fernkeep"
 run/main_scene="uid://b7sgppxeo2hqn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
-config/icon="res://icon.svg"
+config/icon="res://assets/ui/app_icon.png"
 
 [autoload]
 
@@ -58,10 +58,6 @@ window/handheld/orientation=4
 
 version_control/autoload_on_startup=true
 
-[input_devices]
-
-pointing/emulate_mouse_from_touch=true
-
 [gui]
 
 theme/custom="res://ui_theme.tres"
@@ -71,6 +67,8 @@ theme/custom="res://ui_theme.tres"
 3d/physics_engine="Jolt Physics"
 
 [rendering]
+
+textures/vram_compression/import_etc2_astc=true
 
 textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"

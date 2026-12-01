@@ -41,3 +41,7 @@ assets/ui/parchment_*.png*
 
 # local test scenes
 _check/
+
+# iOS export output (regenerate with Godot; open the .xcodeproj inside)
+ios-build/
+export_presets.cfg
