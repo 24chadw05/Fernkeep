@@ -23,8 +23,8 @@ var _pay_picker: OptionButton = null
 
 @onready var subtitle_label: Label = $Panel/SubTitle
 @onready var close_button: Button = $Panel/CloseButton
-@onready var offers_row: HBoxContainer = $Panel/OffersRow
-@onready var trade_box: VBoxContainer = $Panel/TradeBox
+@onready var offers_row: HBoxContainer = $Panel/Body/Content/OffersRow
+@onready var trade_box: VBoxContainer = $Panel/Body/Content/TradeBox
 
 func _ready() -> void:
 	visible = false

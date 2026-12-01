@@ -39,7 +39,7 @@ func _ready() -> void:
 	_card.anchor_right = 0.5
 	_card.offset_left = -390.0
 	_card.offset_right = 390.0
-	_card.offset_top = 20.0
+	_card.offset_top = 96.0   # below the HUD top bar
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_card)
 	var m := MarginContainer.new()
@@ -104,7 +104,12 @@ func _show_step(index: int) -> void:
 	_next_btn.text = str(s.get("button", "Next"))
 	var path := str(s.get("target", ""))
 	_target = null
-	if path != "" and get_tree().current_scene:
+	if path.begins_with("HUD:"):
+		# HUD controls are found by name: the HUD builds its layout in code.
+		var hud = get_tree().current_scene.get_node_or_null("CanvasLayer/HUD") if get_tree().current_scene else null
+		if hud:
+			_target = hud.find_child(path.trim_prefix("HUD:"), true, false) as Control
+	elif path != "" and get_tree().current_scene:
 		_target = get_tree().current_scene.get_node_or_null(path) as Control
 	_card.visible = true
 	# a small "pop" so the player notices the card changed

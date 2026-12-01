@@ -73,6 +73,7 @@ func _ready() -> void:
 	# Centred via anchors + offsets (setting .position on a centre-anchored
 	# control places it in parent space, i.e. off the top-left of the screen).
 	var panel := PanelContainer.new()
+	panel.name = "Panel"
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5

@@ -27,6 +27,7 @@ var settings: Dictionary = {
 	"last_slot": 1,
 	"music_volume": 0.6,   # linear 0..1, applied by AudioManager
 	"sfx_volume": 0.8,
+	"ui_scale": "auto",  # see UIManager.SCALE_PRESETS
 }
 
 func _ready() -> void:

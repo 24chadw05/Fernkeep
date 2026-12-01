@@ -8,21 +8,22 @@ var ledger_label: Label = null
 @onready var close_button: Button = $Panel/CloseButton
 @onready var no_selection_label: Label = $Panel/Right/NoSelectionLabel
 
-@onready var name_label: Label = $Panel/Right/Detail/NameLabel
-@onready var details_label: Label = $Panel/Right/Detail/DetailsLabel
-@onready var skills_label: Label = $Panel/Right/Detail/SkillsLabel
-@onready var housing_label: Label = $Panel/Right/Detail/HousingLabel
-@onready var happiness_label: Label = $Panel/Right/Detail/HappinessLabel
-@onready var days_label: Label = $Panel/Right/Detail/DaysLabel
+@onready var name_label: Label = $Panel/Right/DetailScroll/Detail/NameLabel
+@onready var details_label: Label = $Panel/Right/DetailScroll/Detail/DetailsLabel
+@onready var skills_label: Label = $Panel/Right/DetailScroll/Detail/SkillsLabel
+@onready var housing_label: Label = $Panel/Right/DetailScroll/Detail/HousingLabel
+@onready var happiness_label: Label = $Panel/Right/DetailScroll/Detail/HappinessLabel
+@onready var days_label: Label = $Panel/Right/DetailScroll/Detail/DaysLabel
 
-@onready var job_label: Label = $Panel/Right/Detail/JobSection/JobLabel
-@onready var building_picker: OptionButton = $Panel/Right/Detail/JobSection/BuildingPicker
-@onready var assign_button: Button = $Panel/Right/Detail/JobSection/Buttons/AssignButton
-@onready var unassign_button: Button = $Panel/Right/Detail/JobSection/Buttons/UnassignButton
+@onready var job_label: Label = $Panel/Right/DetailScroll/Detail/JobSection/JobLabel
+@onready var building_picker: OptionButton = $Panel/Right/DetailScroll/Detail/JobSection/BuildingPicker
+@onready var assign_button: Button = $Panel/Right/DetailScroll/Detail/JobSection/Buttons/AssignButton
+@onready var unassign_button: Button = $Panel/Right/DetailScroll/Detail/JobSection/Buttons/UnassignButton
 
 func _ready() -> void:
 	visible = false
 	SignalBus.open_citizen_panel.connect(toggle)
+	SignalBus.close_all_panels.connect(func(): visible = false)
 	close_button.pressed.connect(func(): visible = false)
 	assign_button.pressed.connect(_on_assign)
 	unassign_button.pressed.connect(_on_unassign)
@@ -30,7 +31,7 @@ func _ready() -> void:
 	CitizenManager.connect("citizen_assigned", _on_roster_changed)
 
 	# Personal finances — created dynamically under the happiness label
-	var detail = $Panel/Right/Detail
+	var detail = $Panel/Right/DetailScroll/Detail
 	finance_label = Label.new()
 	finance_label.add_theme_font_size_override("font_size", 26)
 	finance_label.add_theme_color_override("font_color", Color(0.41, 0.35, 0.13))
@@ -67,6 +68,8 @@ func _refresh_list() -> void:
 		btn.text = npc.get_full_name() + job_tag
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(0, 76)
+		btn.clip_text = true                  # long names fit the column
+		btn.tooltip_text = btn.text
 		btn.pressed.connect(_on_citizen_selected.bind(npc.id))
 		# Highlight selected
 		if selected_npc and selected_npc.id == npc.id:
@@ -241,7 +244,7 @@ func _short_job(npc: NPC) -> String:
 
 func _set_detail_visible(show: bool) -> void:
 	no_selection_label.visible = not show
-	$Panel/Right/Detail.visible = show
+	$Panel/Right/DetailScroll/Detail.visible = show
 
 func _on_assign() -> void:
 	if not selected_npc:

@@ -208,7 +208,7 @@ func _make_card(title: String, cost_text: String, sprite_path: String, info: Str
 		unlocked: bool, icon_char: String = "", lock_reason: String = "",
 		gold_cost: float = -1.0) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(236, 300)
+	card.custom_minimum_size = Vector2(220, 248)
 	if unlocked:
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card.mouse_entered.connect(func(): card.modulate = Color(1.12, 1.12, 1.05))
@@ -221,7 +221,7 @@ func _make_card(title: String, cost_text: String, sprite_path: String, info: Str
 
 	# Preview area: sprite, big glyph, or placeholder
 	var center := CenterContainer.new()
-	center.custom_minimum_size = Vector2(0, 140)
+	center.custom_minimum_size = Vector2(0, 112)
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if icon_char != "":
 		var icon := Label.new()
@@ -233,7 +233,7 @@ func _make_card(title: String, cost_text: String, sprite_path: String, info: Str
 	elif sprite_path != "" and ResourceLoader.exists(sprite_path):
 		var tex := TextureRect.new()
 		tex.texture = load(sprite_path)
-		tex.custom_minimum_size = Vector2(136, 136)
+		tex.custom_minimum_size = Vector2(108, 108)
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -243,7 +243,7 @@ func _make_card(title: String, cost_text: String, sprite_path: String, info: Str
 		center.add_child(tex)
 	else:
 		var placeholder := ColorRect.new()
-		placeholder.custom_minimum_size = Vector2(128, 128)
+		placeholder.custom_minimum_size = Vector2(104, 104)
 		placeholder.color = Color(0.28, 0.28, 0.32) if unlocked else Color(0.14, 0.14, 0.14)
 		placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		center.add_child(placeholder)

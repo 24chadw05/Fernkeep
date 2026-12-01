@@ -52,16 +52,20 @@ offset_right = 1480.0
 offset_bottom = 90.0
 
 [node name="Left" type="Panel" parent="Panel"]
-offset_left = 0.0
+anchor_bottom = 1.0
+offset_left = 4.0
 offset_top = 92.0
 offset_right = 380.0
-offset_bottom = 978.0
+offset_bottom = -4.0
 
 [node name="Scroll" type="ScrollContainer" parent="Panel/Left"]
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 380.0
-offset_bottom = 884.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+horizontal_scroll_mode = 0
 
 [node name="CitizenList" type="VBoxContainer" parent="Panel/Left/Scroll"]
 offset_left = 4.0
@@ -71,16 +75,19 @@ offset_bottom = 4.0
 size_flags_horizontal = 3
 
 [node name="VSep" type="VSeparator" parent="Panel"]
+anchor_bottom = 1.0
 offset_left = 382.0
 offset_top = 92.0
 offset_right = 390.0
-offset_bottom = 978.0
+offset_bottom = -4.0
 
 [node name="Right" type="Control" parent="Panel"]
+anchor_right = 1.0
+anchor_bottom = 1.0
 offset_left = 396.0
 offset_top = 92.0
-offset_right = 1478.0
-offset_bottom = 978.0
+offset_right = -4.0
+offset_bottom = -4.0
 
 [node name="NoSelectionLabel" type="Label" parent="Panel/Right"]
 anchor_left = 0.5
@@ -95,72 +102,78 @@ text = "Select a citizen from the list."
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.4, 0.29, 0.18, 1.0)
 
-[node name="Detail" type="VBoxContainer" parent="Panel/Right"]
+[node name="DetailScroll" type="ScrollContainer" parent="Panel/Right"]
+anchor_right = 1.0
+anchor_bottom = 1.0
 offset_left = 16.0
 offset_top = 8.0
-offset_right = 1064.0
-offset_bottom = 860.0
+offset_right = -8.0
+offset_bottom = -8.0
+horizontal_scroll_mode = 0
+
+[node name="Detail" type="VBoxContainer" parent="Panel/Right/DetailScroll"]
+size_flags_horizontal = 3
 visible = false
 
-[node name="NameLabel" type="Label" parent="Panel/Right/Detail"]
+[node name="NameLabel" type="Label" parent="Panel/Right/DetailScroll/Detail"]
 text = "Citizen Name"
 theme_override_font_sizes/font_size = 40
 
-[node name="DetailsLabel" type="Label" parent="Panel/Right/Detail"]
+[node name="DetailsLabel" type="Label" parent="Panel/Right/DetailScroll/Detail"]
 text = "Age • Wealth"
 theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(0.35, 0.26, 0.16, 1.0)
 
-[node name="Sep1" type="HSeparator" parent="Panel/Right/Detail"]
+[node name="Sep1" type="HSeparator" parent="Panel/Right/DetailScroll/Detail"]
 
-[node name="SkillsLabel" type="Label" parent="Panel/Right/Detail"]
+[node name="SkillsLabel" type="Label" parent="Panel/Right/DetailScroll/Detail"]
 text = "Good skill: \nBad skill: "
 theme_override_font_sizes/font_size = 26
 autowrap_mode = 2
 
-[node name="Sep2" type="HSeparator" parent="Panel/Right/Detail"]
+[node name="Sep2" type="HSeparator" parent="Panel/Right/DetailScroll/Detail"]
 
-[node name="HousingLabel" type="Label" parent="Panel/Right/Detail"]
+[node name="HousingLabel" type="Label" parent="Panel/Right/DetailScroll/Detail"]
 text = "Housing: Renter • 0 gold/day"
 theme_override_font_sizes/font_size = 24
 
-[node name="HappinessLabel" type="Label" parent="Panel/Right/Detail"]
+[node name="HappinessLabel" type="Label" parent="Panel/Right/DetailScroll/Detail"]
 text = "Happiness: 100 / 100"
 theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 
-[node name="DaysLabel" type="Label" parent="Panel/Right/Detail"]
+[node name="DaysLabel" type="Label" parent="Panel/Right/DetailScroll/Detail"]
 text = "Days in town: 0"
 theme_override_font_sizes/font_size = 24
 
-[node name="Sep3" type="HSeparator" parent="Panel/Right/Detail"]
+[node name="Sep3" type="HSeparator" parent="Panel/Right/DetailScroll/Detail"]
 
-[node name="JobSection" type="VBoxContainer" parent="Panel/Right/Detail"]
+[node name="JobSection" type="VBoxContainer" parent="Panel/Right/DetailScroll/Detail"]
 
-[node name="JobSectionTitle" type="Label" parent="Panel/Right/Detail/JobSection"]
+[node name="JobSectionTitle" type="Label" parent="Panel/Right/DetailScroll/Detail/JobSection"]
 text = "JOB ASSIGNMENT"
 theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.55, 0.55, 0.55, 1.0)
 
-[node name="JobLabel" type="Label" parent="Panel/Right/Detail/JobSection"]
+[node name="JobLabel" type="Label" parent="Panel/Right/DetailScroll/Detail/JobSection"]
 text = "Current job: Unemployed"
 theme_override_font_sizes/font_size = 28
 
-[node name="BuildingPicker" type="OptionButton" parent="Panel/Right/Detail/JobSection"]
+[node name="BuildingPicker" type="OptionButton" parent="Panel/Right/DetailScroll/Detail/JobSection"]
 custom_minimum_size = Vector2(0, 80)
 text = "— select a building —"
 theme_override_font_sizes/font_size = 26
 
-[node name="Buttons" type="HBoxContainer" parent="Panel/Right/Detail/JobSection"]
+[node name="Buttons" type="HBoxContainer" parent="Panel/Right/DetailScroll/Detail/JobSection"]
 custom_minimum_size = Vector2(0, 88)
 
-[node name="AssignButton" type="Button" parent="Panel/Right/Detail/JobSection/Buttons"]
+[node name="AssignButton" type="Button" parent="Panel/Right/DetailScroll/Detail/JobSection/Buttons"]
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 80)
 text = "Assign"
 theme_override_font_sizes/font_size = 28
 
-[node name="UnassignButton" type="Button" parent="Panel/Right/Detail/JobSection/Buttons"]
+[node name="UnassignButton" type="Button" parent="Panel/Right/DetailScroll/Detail/JobSection/Buttons"]
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 80)
 text = "Unassign"

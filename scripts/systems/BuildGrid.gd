@@ -20,7 +20,6 @@ var grid_visible: bool = false
 var _mouse_on_ui: bool = false
 
 # One-time toast explaining the double-click-to-place scheme
-var _placement_hint_shown: bool = false
 
 # Drag state
 var drag_building: PlacedBuilding = null
@@ -28,6 +27,11 @@ var drag_original_origin: Vector2i
 var drag_grab_offset: Vector2i   # cell grabbed, relative to building origin
 var drag_press_screen: Vector2
 var drag_confirmed: bool = false
+
+# Placement on touch screens: there's no hover, so a tap chooses the spot and
+# the HUD's Place button confirms it (desktop can still double-click).
+var _touch: bool = DisplayServer.is_touchscreen_available()
+var _place_press: Vector2 = Vector2.INF
 
 # Road paint state
 var is_road_mode: bool = false
@@ -150,7 +154,10 @@ func _draw() -> void:
 func _process(_delta: float) -> void:
 	if is_build_mode or is_road_mode or is_road_erase_mode or (drag_building != null and drag_confirmed):
 		_mouse_on_ui = _is_mouse_over_ui()
-		update_hover()
+		# On touch the ghost stays where it was tapped instead of following
+		# the finger around while the player pans the map.
+		if not (is_build_mode and _touch):
+			update_hover()
 		queue_redraw()
 
 # ── Input ─────────────────────────────────────────────────────────────────────
@@ -227,10 +234,23 @@ func _input(event: InputEvent) -> void:
 
 	# ── Button released ──────────────────────────────────────────────────────
 	if not event.pressed:
+		# A tap (not a pan) during placement moves the ghost to the tapped spot
+		if event.button_index == MOUSE_BUTTON_LEFT and is_build_mode and _place_press != Vector2.INF:
+			if (event.position as Vector2).distance_to(_place_press) <= DRAG_THRESHOLD * 2.0:
+				var cell := _mouse_to_cell()
+				hover_cell = cell - Vector2i(building_size.x / 2, building_size.y - 1)
+				SignalBus.placement_changed.emit(true)
+				queue_redraw()
+			_place_press = Vector2.INF
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT and drag_building != null:
 			if drag_confirmed:
 				_commit_drag()
 				get_viewport().set_input_as_handled()
+			elif (event.position as Vector2).distance_to(drag_press_screen) > DRAG_THRESHOLD * 2.0:
+				# The press landed on a building but turned into a camera pan:
+				# don't open the building's panel when the finger lifts.
+				_reset_drag()
 			else:
 				# Short click — route to the right panel
 				if drag_building.building_id == "town_hall":
@@ -267,11 +287,14 @@ func _input(event: InputEvent) -> void:
 		# through so you can pick another card, switch tabs, or hit ✕
 		if _is_mouse_over_ui():
 			return
-		# Double-click places; a single click falls through to the camera
-		# so hold-and-drag pans the map while a building is selected
-		if event.double_click and is_footprint_valid(hover_cell, building_size):
+		# Double-click places (desktop); a single tap picks the spot (see the
+		# release handler) and the press itself falls through to the camera so
+		# hold-and-drag still pans the map.
+		if event.double_click and not _touch and is_footprint_valid(hover_cell, building_size):
 			_commit_placement()
 			get_viewport().set_input_as_handled()
+			return
+		_place_press = event.position
 		return
 
 	if not is_build_mode and drag_building == null:
@@ -422,10 +445,14 @@ func start_placement(building_id: String, sprite_path: String = "") -> void:
 	var bdata    = DataManager.get_building(building_id)
 	var size     = bdata.get("size", [1, 1])
 	building_size = Vector2i(int(size[0]), int(size[1]))
+	# Start the ghost in the middle of the screen so there's something to see
+	var cam := get_viewport().get_camera_2d()
+	if cam:
+		var c := cam.get_screen_center_position()
+		hover_cell = Vector2i(int(floor(c.x / TILE_SIZE)), int(floor(c.y / TILE_SIZE))) - building_size / 2
+	_place_press = Vector2.INF
+	SignalBus.placement_changed.emit(true)
 	queue_redraw()
-	if not _placement_hint_shown:
-		_placement_hint_shown = true
-		SignalBus.show_notification.emit("Double-click to place — hold and drag to move the camera")
 	print("[BuildGrid] Placement started: %s (%dx%d)" % [building_id, building_size.x, building_size.y])
 
 func cancel_placement() -> void:
@@ -433,6 +460,7 @@ func cancel_placement() -> void:
 	pending_sprite_path  = ""
 	is_build_mode        = false
 	SignalBus.build_mode_active = false
+	SignalBus.placement_changed.emit(false)
 	queue_redraw()
 	print("[BuildGrid] Placement cancelled.")
 
@@ -476,7 +504,6 @@ func _joins_road_network(cell: Vector2i) -> bool:
 # Buildings can go on any grass. Road access isn't required — but without a
 # road their workers walk over the grass and are unhappy about it (NPCMovement).
 func _commit_placement() -> void:
-
 	var placed = BuildingManager.place_building(pending_building_id, hover_cell, pending_sprite_path)
 	if placed:
 		occupy_cells(hover_cell, building_size, placed.id)
@@ -485,7 +512,20 @@ func _commit_placement() -> void:
 	pending_sprite_path         = ""
 	is_build_mode               = false
 	SignalBus.build_mode_active = false
+	SignalBus.placement_changed.emit(false)
 	queue_redraw()
+
+# The HUD's "Place" button.
+func confirm_placement() -> void:
+	if not is_build_mode or pending_building_id == "":
+		return
+	if not is_footprint_valid(hover_cell, building_size):
+		SignalBus.show_notification_timed.emit("Can't build there — tap a clear patch of grass.", 1.6)
+		return
+	_commit_placement()
+
+func can_place_here() -> bool:
+	return is_build_mode and is_footprint_valid(hover_cell, building_size)
 
 func update_hover() -> void:
 	var mouse = get_global_mouse_position()

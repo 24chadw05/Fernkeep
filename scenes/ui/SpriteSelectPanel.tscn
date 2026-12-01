@@ -28,10 +28,13 @@ offset_bottom = 72.0
 text = "X"
 
 [node name="ScrollContainer" type="ScrollContainer" parent="Panel"]
+anchor_right = 1.0
+anchor_bottom = 1.0
 offset_left = 8.0
 offset_top = 80.0
-offset_right = 412.0
-offset_bottom = 792.0
+offset_right = -8.0
+offset_bottom = -8.0
+horizontal_scroll_mode = 0
 
 [node name="VBox" type="VBoxContainer" parent="Panel/ScrollContainer"]
 layout_mode = 2

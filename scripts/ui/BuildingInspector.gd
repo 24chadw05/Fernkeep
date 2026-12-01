@@ -111,7 +111,8 @@ func _populate(building: PlacedBuilding) -> void:
 	var is_house = building.building_id == "house"
 
 	name_label.text = building.get_display_name()
-	tier_label.text = "Tier %d  •  Level %d  (Overall level %d)" % [building.tier, building.level, building.get_global_level()]
+	tier_label.text = "Tier %d  •  Level %d" % [building.tier, building.level]
+	tier_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if building.is_broken():
 		tier_label.text = "Run down — repair it to open for trade"
 	# The coastal Trade Port belongs to the map: it can't be sold (or rebuilt).

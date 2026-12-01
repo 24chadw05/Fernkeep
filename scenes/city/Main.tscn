@@ -109,10 +109,6 @@ grow_vertical = 2
 
 [node name="BuildingInspector" parent="CanvasLayer" unique_id=1219284780 instance=ExtResource("12_inspector")]
 layout_mode = 3
-offset_left = -3.0
-offset_top = 8.0
-offset_right = -3.0
-offset_bottom = 8.0
 
 [node name="BuildingQuickView" parent="CanvasLayer" unique_id=1355830684 instance=ExtResource("13_quickview")]
 

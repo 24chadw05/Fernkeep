@@ -26,6 +26,7 @@ signal show_welcome_back(summary: Dictionary)
 signal prestige_requested()
 signal close_all_panels()
 signal build_menu_closed()
+signal placement_changed(active: bool)   # a building is being placed / done
 signal road_mode_started()
 signal road_mode_ended()
 signal cancel_road_mode_requested()

@@ -38,3 +38,6 @@ assets/tilesets/Tileset_Ground.png*
 assets/tilesets/Tileset_Road.png*
 assets/ui/button_*.png*
 assets/ui/parchment_*.png*
+
+# local test scenes
+_check/
