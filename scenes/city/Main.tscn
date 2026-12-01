@@ -34,7 +34,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/WelcomeBackPanel.tscn" id="34_welcomeback"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KitchenPanel.tscn" id="35_kitchen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TutorialOverlay.tscn" id="36_tutorial"]
-[ext_resource type="Script" path="res://scripts/systems/FootpathOverlay.gd" id="37_footpaths"]
+[ext_resource type="Script" uid="uid://bwwpicaemilvb" path="res://scripts/systems/FootpathOverlay.gd" id="37_footpaths"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3pl5x"]
 texture = ExtResource("2_ground")
@@ -196,55 +196,55 @@ anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="RevenuePanel" parent="CanvasLayer" instance=ExtResource("28_revenue")]
+[node name="RevenuePanel" parent="CanvasLayer" unique_id=732200111 instance=ExtResource("28_revenue")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="TradePortPanel" parent="CanvasLayer" instance=ExtResource("29_tradeport")]
+[node name="TradePortPanel" parent="CanvasLayer" unique_id=1422169294 instance=ExtResource("29_tradeport")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="GuildHallPanel" parent="CanvasLayer" instance=ExtResource("30_guildhall")]
+[node name="GuildHallPanel" parent="CanvasLayer" unique_id=1234844590 instance=ExtResource("30_guildhall")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="CharacterProfilePanel" parent="CanvasLayer" instance=ExtResource("31_charprofile")]
+[node name="CharacterProfilePanel" parent="CanvasLayer" unique_id=1470473991 instance=ExtResource("31_charprofile")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="FestivalPanel" parent="CanvasLayer" instance=ExtResource("32_festival")]
+[node name="FestivalPanel" parent="CanvasLayer" unique_id=153627884 instance=ExtResource("32_festival")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="NewsPanel" parent="CanvasLayer" instance=ExtResource("33_newspanel")]
+[node name="NewsPanel" parent="CanvasLayer" unique_id=79572354 instance=ExtResource("33_newspanel")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="KitchenPanel" parent="CanvasLayer" instance=ExtResource("35_kitchen")]
+[node name="KitchenPanel" parent="CanvasLayer" unique_id=380068472 instance=ExtResource("35_kitchen")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="WelcomeBackPanel" parent="CanvasLayer" instance=ExtResource("34_welcomeback")]
+[node name="WelcomeBackPanel" parent="CanvasLayer" unique_id=1099527232 instance=ExtResource("34_welcomeback")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="TutorialOverlay" parent="." instance=ExtResource("36_tutorial")]
+[node name="TutorialOverlay" parent="." unique_id=356593324 instance=ExtResource("36_tutorial")]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1818266305]
 script = ExtResource("5_vxy3g")
@@ -252,7 +252,7 @@ script = ExtResource("5_vxy3g")
 [node name="BuildGrid" type="Node2D" parent="." unique_id=1215959002]
 script = ExtResource("6_lueha")
 
-[node name="Footpaths" type="Node2D" parent="."]
+[node name="Footpaths" type="Node2D" parent="." unique_id=218817642]
 script = ExtResource("37_footpaths")
 
 [node name="Roads" type="Node2D" parent="." unique_id=463017417]
@@ -261,4 +261,4 @@ script = ExtResource("37_footpaths")
 
 [node name="NPCs" type="Node2D" parent="." unique_id=948980052]
 
-[node name="Travellers" type="Node2D" parent="."]
+[node name="Travellers" type="Node2D" parent="." unique_id=1595535589]
