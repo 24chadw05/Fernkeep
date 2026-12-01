@@ -88,17 +88,17 @@ func setup(building: PlacedBuilding) -> void:
 # Chimney tops, in art pixels of each sprite (tools/art/buildings.py draws
 # them; one art pixel is 4 file pixels). Buildings not listed have no chimney.
 const CHIMNEYS: Dictionary = {
-	"res://assets/buildings/House_Cottage.png": Vector2(32, 3),
-	"res://assets/buildings/House_Timber.png": Vector2(32, 3),
-	"res://assets/buildings/House_Stone.png": Vector2(32, 3),
-	"res://assets/buildings/House_Hay_3.png": Vector2(25, 3),
-	"res://assets/buildings/House_Hay_4_Purple.png": Vector2(32, 3),
-	"res://assets/buildings/Fern_h_house1_2x2.png": Vector2(32, 3),
-	"res://assets/buildings/Tavern.png": Vector2(47, 1),
-	"res://assets/buildings/Grand_Tavern.png": Vector2(51, 0),
-	"res://assets/buildings/Restaurant.png": Vector2(48, 1),
-	"res://assets/buildings/Guild_Hall.png": Vector2(13, 0),
-	"res://assets/buildings/Blacksmith.png": Vector2(8, 0),
+	"res://assets/buildings/House_Cottage.png": Vector2(30, 7),
+	"res://assets/buildings/House_Timber.png": Vector2(30, 7),
+	"res://assets/buildings/House_Stone.png": Vector2(30, 7),
+	"res://assets/buildings/House_Hay_3.png": Vector2(26, 7),
+	"res://assets/buildings/House_Hay_4_Purple.png": Vector2(30, 7),
+	"res://assets/buildings/Fern_h_house1_2x2.png": Vector2(30, 7),
+	"res://assets/buildings/Tavern.png": Vector2(44, 5),
+	"res://assets/buildings/Grand_Tavern.png": Vector2(52, 5),
+	"res://assets/buildings/Restaurant.png": Vector2(44, 7),
+	"res://assets/buildings/Guild_Hall.png": Vector2(16, 3),
+	"res://assets/buildings/Blacksmith.png": Vector2(11, 2),
 }
 
 func _add_smoke(sprite_path: String, sprite_scale: Vector2) -> void:
