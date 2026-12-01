@@ -308,6 +308,11 @@ func _add_dock_button(id: String, node_name: String, icon: String, text: String,
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(l)
 	b.pressed.connect(on_press)
+	b.pressed.connect(func():
+		var tw := ic.create_tween()
+		tw.tween_property(ic, "scale", Vector2(0.86, 0.86), 0.05)
+		tw.tween_property(ic, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
 	b.mouse_entered.connect(func(): ic.scale = Vector2(1.08, 1.08))
 	b.mouse_exited.connect(func(): ic.scale = Vector2.ONE)
 	ic.pivot_offset = Vector2(32, 32)

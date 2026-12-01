@@ -73,7 +73,7 @@ func _on_node_added(node: Node) -> void:
 func _register(panel: Control) -> void:
 	if panel.name in EXCLUSIVE or panel.name == "BuildMenu":
 		panel.visibility_changed.connect(_on_panel_visibility.bind(panel))
-	panel.visibility_changed.connect(func(): if panel.visible: _fit(panel))
+	panel.visibility_changed.connect(func(): if panel.visible: _fit(panel); _animate_in(panel))
 	panel.ready.connect(func(): _fit(panel), CONNECT_ONE_SHOT)
 
 func _on_panel_visibility(panel: Control) -> void:
@@ -148,6 +148,18 @@ func _fit(panel: Control) -> void:
 	box.offset_right = half.x
 	box.offset_top = -half.y
 	box.offset_bottom = half.y
+
+# Windows ease in: a quick fade with a slight grow, from the middle.
+func _animate_in(panel: Control) -> void:
+	var box: Control = panel.get_node_or_null("Panel") as Control
+	if box == null or panel.name == "BuildMenu":
+		return
+	box.pivot_offset = box.size / 2.0
+	box.scale = Vector2(0.94, 0.94)
+	box.modulate.a = 0.0
+	var tw := box.create_tween().set_parallel(true)
+	tw.tween_property(box, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(box, "modulate:a", 1.0, 0.12)
 
 func _refit_all() -> void:
 	var scene := get_tree().current_scene

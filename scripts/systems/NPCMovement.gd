@@ -16,6 +16,8 @@ const VILLAGER_VARIANTS: int = 6
 
 var speed: float = 55.0
 var npc_data: NPC = null
+var arriving: bool = false   # set by GameManager for a newcomer: walk in from the forest
+var _walking_in: bool = false # on that first walk home (job or not)
 
 enum Mode { WANDER, AT_HOME, TO_WORK, AT_WORK, TO_HOME }
 var mode: int = Mode.WANDER
@@ -63,6 +65,19 @@ func _commutes() -> bool:
 	return _home() != null and _work() != null
 
 func _begin() -> void:
+	if arriving:
+		arriving = false
+		position = _cell_center(MapLayout.forest_gate())
+		var home := _home()
+		if home:
+			_start_leg(home, Mode.TO_HOME)
+			if mode == Mode.TO_HOME:
+				_walking_in = true
+				return
+		# No home yet: just walk into town and look around.
+		mode = Mode.WANDER
+		_wander_target = _cell_center(MapLayout.ENTRANCE + Vector2i(0, 4))
+		return
 	if _commutes():
 		# Start the day at home, staggered so the whole town doesn't leave at once.
 		position = _cell_center(MapManager.door_cell(_home()))
@@ -87,7 +102,7 @@ func _process(delta: float) -> void:
 	if mode == Mode.WANDER and _commutes():
 		_begin()
 		return
-	if mode != Mode.WANDER and not _commutes():
+	if mode != Mode.WANDER and not _commutes() and not _walking_in:
 		_set_indoors(false)
 		_path.clear()
 		mode = Mode.WANDER
@@ -125,6 +140,7 @@ func _start_leg(dest: PlacedBuilding, leg_mode: int) -> void:
 
 func _walk_path(delta: float) -> void:
 	if _path.is_empty():
+		_walking_in = false
 		_finish_leg(_went_off_road)
 		if mode == Mode.TO_WORK:
 			_enter(Mode.AT_WORK, randf_range(12.0, 24.0))

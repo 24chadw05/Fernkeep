@@ -253,6 +253,9 @@ func _input(event: InputEvent) -> void:
 				_reset_drag()
 			else:
 				# Short click — route to the right panel
+				var tapped_node = get_parent().get_node_or_null("Buildings/" + drag_building.id)
+				if tapped_node and tapped_node.has_method("play_tapped"):
+					tapped_node.play_tapped()
 				if drag_building.building_id == "town_hall":
 					SignalBus.open_town_hall_panel.emit(drag_building)
 				elif drag_building.building_id == "market":

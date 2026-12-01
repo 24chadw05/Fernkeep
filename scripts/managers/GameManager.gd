@@ -251,7 +251,9 @@ func _on_new_day(day: int, season: String, year: int) -> void:
 	# includes the wages and rent that were settled in between.
 	EconomyManager.begin_day_settlement()
 	CitizenManager.on_new_day()
-	_announce_payout(EconomyManager.finish_day_settlement())
+	var books := EconomyManager.finish_day_settlement()
+	_announce_payout(books)
+	_show_day_on_map(books)
 
 	EconomyManager.on_new_day()
 	ProgressionManager.reward_xp("day_survived")
@@ -272,6 +274,25 @@ func _announce_payout(books: Dictionary) -> void:
 				revenue, wages, wages - revenue
 			], 3.0
 		)
+
+# Make the day's economy visible on the map: coins hop out of the businesses
+# that earned, and each staffed producer floats up what it made.
+func _show_day_on_map(books: Dictionary) -> void:
+	var paid := float(books.get("payout", 0.0)) >= 1.0
+	for b in BuildingManager.placed_buildings:
+		var n = building_node(b)
+		if n == null:
+			continue
+		if paid and BuildingManager.get_live_income_per_minute(b) > 0.5:
+			n.play_payday()
+		var production: Dictionary = b.get_level_data().get("resource_production", {})
+		if production.is_empty() or b.assigned_staff.is_empty():
+			continue
+		var res_id: String = production.keys()[0]
+		var made: float = float(production[res_id]) * b.assigned_staff.size() * BuildingManager.get_yield_multiplier(b)
+		var size: Vector2i = b.get_size()
+		FX.float_icon(n, Vector2(size.x * 32.0, 8.0), ResourceManager.get_item_icon_path(res_id), 44.0,
+			"+%s" % (str(int(made)) if made >= 1.0 else "%.1f" % made))
 
 func _on_building_removed(building: PlacedBuilding) -> void:
 	var container = get_node_or_null("Buildings")
@@ -301,8 +322,15 @@ func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
 		if node:
 			node.position = Vector2(building.grid_origin.x * TILE_SIZE, building.grid_origin.y * TILE_SIZE)
 
+func building_node(building: PlacedBuilding) -> Node:
+	var container = get_node_or_null("Buildings")
+	return container.get_node_or_null(NodePath(building.id)) if container else null
+
 func _on_building_placed(building: PlacedBuilding) -> void:
 	_spawn_building_node(building)
+	var n = building_node(building)
+	if n:
+		n.play_built()
 	var w = _world()
 	if w:
 		w.clear_details_rect(building.grid_origin, building.get_size())
@@ -313,6 +341,9 @@ func _on_building_placed(building: PlacedBuilding) -> void:
 # permanently grants the city an extra building plot (BuildingManager counts them).
 func _on_building_upgraded(building: PlacedBuilding) -> void:
 	_refresh_building_node(building)
+	var n = building_node(building)
+	if n:
+		n.play_upgraded()
 	if building.building_id == "trade_port" and building.level == 1 and building.tier == 1:
 		_sync_port_visuals()
 		SignalBus.show_notification.emit("The Trade Port is repaired and open for trade!")
@@ -334,7 +365,7 @@ func _refresh_building_node(building: PlacedBuilding) -> void:
 	_spawn_building_node(building)
 
 func _on_citizen_arrived(npc: NPC) -> void:
-	_spawn_citizen_node(npc)
+	_spawn_citizen_node(npc, true)   # newcomers walk in from the forest trail
 
 # ── Road visuals ──────────────────────────────────────────────────────────────
 
@@ -397,7 +428,7 @@ func _spawn_building_node(building: PlacedBuilding) -> void:
 	container.add_child(node)
 	node.setup(building)
 
-func _spawn_citizen_node(npc: NPC) -> void:
+func _spawn_citizen_node(npc: NPC, arriving: bool = false) -> void:
 	var container = get_node_or_null("NPCs")
 	if not container:
 		return
@@ -406,6 +437,7 @@ func _spawn_citizen_node(npc: NPC) -> void:
 		return
 	var citizen = scene.instantiate()
 	citizen.position = Vector2(randf_range(-300, 300), randf_range(-300, 300))
+	citizen.arriving = arriving
 	if citizen.has_method("setup"):
 		citizen.setup(npc)
 	container.add_child(citizen)

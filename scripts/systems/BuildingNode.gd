@@ -8,6 +8,10 @@ class_name BuildingNode
 # The bounds approach also works correctly with camera zoom and Mac trackpad single-tap.
 
 var placed_building: PlacedBuilding = null
+# The sprite hangs off a pivot at the middle of the building's base, so pops
+# and squishes plant the building on the ground instead of growing from a corner.
+var _body: Node2D = null
+var _px_size := Vector2.ZERO
 
 # Sprite asset map — add entries here as real sprites are created.
 # Any building_id not listed falls back to the white placeholder box.
@@ -52,12 +56,17 @@ func setup(building: PlacedBuilding) -> void:
 		$Border.visible = false   # no footprint shading — let the grass show through
 
 		var tex: Texture2D = load(sprite_path)
+		_px_size = px_size
+		_body = Node2D.new()
+		_body.position = Vector2(px_size.x / 2.0, px_size.y)
+		_body.z_index = 1                 # render above border/shadow
+		add_child(_body)
 		var spr            = Sprite2D.new()
 		spr.texture        = tex
 		spr.centered       = false        # anchor at top-left to match the grid cell
 		spr.scale          = px_size / Vector2(tex.get_width(), tex.get_height())
-		spr.z_index        = 1            # render above border/shadow
-		add_child(spr)
+		spr.position       = Vector2(-px_size.x / 2.0, -px_size.y)
+		_body.add_child(spr)
 		_add_smoke(sprite_path, px_size / Vector2(tex.get_width(), tex.get_height()))
 		_add_night_light(building, px_size)
 	else:
@@ -139,3 +148,36 @@ func _add_night_light(building: PlacedBuilding, px_size: Vector2) -> void:
 	var atmo = get_tree().get_root().get_node_or_null("Node2D/Atmosphere")
 	if atmo:
 		atmo.call_deferred("refresh")
+
+# ── feel ─────────────────────────────────────────────────────────────────────
+
+func _squash(keys: Array) -> void:
+	if _body == null:
+		return
+	var tw := create_tween()
+	for k in keys:
+		tw.tween_property(_body, "scale", k[0], k[1]).set_trans(Tween.TRANS_SINE)
+
+# Just built: drops in squashed, springs up, settles; dust puffs at its feet.
+func play_built() -> void:
+	if _body == null:
+		return
+	_body.scale = Vector2(1.18, 0.55)
+	_squash([[Vector2(0.93, 1.1), 0.14], [Vector2(1.04, 0.97), 0.1], [Vector2.ONE, 0.12]])
+	for x in [0.15, 0.5, 0.85]:
+		FX.burst(self, Vector2(_px_size.x * x, _px_size.y - 6), FX.DUST, 6, 70.0, 120.0, 0.6, 1.0)
+
+# Upgraded: a proud little hop and a shower of sparkles.
+func play_upgraded() -> void:
+	if _body == null:
+		return
+	_squash([[Vector2(1.08, 0.9), 0.08], [Vector2(0.95, 1.08), 0.12], [Vector2.ONE, 0.16]])
+	FX.burst(self, Vector2(_px_size.x / 2.0, _px_size.y * 0.35), FX.SPARKLE, 18, 160.0, 60.0, 1.1, 1.3)
+
+# Tapped: a quick squish so the player knows the tap landed.
+func play_tapped() -> void:
+	_squash([[Vector2(1.05, 0.94), 0.06], [Vector2.ONE, 0.12]])
+
+# Payday: a few coins hop out of every business that earned.
+func play_payday() -> void:
+	FX.burst(self, Vector2(_px_size.x / 2.0, _px_size.y * 0.3), FX.COIN, 4, 120.0, 260.0, 0.9, 0.5)
