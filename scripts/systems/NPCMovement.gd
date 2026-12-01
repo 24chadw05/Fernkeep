@@ -24,6 +24,8 @@ var _dwell: float = 0.0            # time left inside a building / pausing
 var _went_off_road: bool = false   # this leg has touched grass
 var _last_cell: Vector2i = Vector2i(-99999, -99999)
 var _wander_target: Vector2 = Vector2.ZERO
+var _bob_t: float = 0.0
+const SPRITE_Y := -24.0   # Citizen.tscn rests the sprite here
 
 @onready var name_label: Label = $NameLabel
 @onready var sprite: Sprite2D = $Sprite
@@ -138,6 +140,7 @@ func _walk_path(delta: float) -> void:
 	var target := _cell_center(next_cell)
 	var dir := target - position
 	var step := speed * delta
+	_bob(delta)
 	if dir.length() <= step:
 		position = target
 		_path.pop_front()
@@ -160,12 +163,27 @@ func _wander(delta: float) -> void:
 		return
 	var dir := _wander_target - position
 	if dir.length() < 4.0:
+		_settle()
 		_dwell = randf_range(2.0, 5.0)
 		_pick_wander_target()
 		return
 	position += dir.normalized() * speed * 0.6 * delta
+	_bob(delta)
 	if sprite:
 		sprite.flip_h = dir.x < 0
+
+# A little hop in each step, so walking reads as walking at any zoom.
+func _bob(delta: float) -> void:
+	if sprite == null:
+		return
+	_bob_t += delta
+	sprite.position.y = SPRITE_Y - absf(sin(_bob_t * 9.0)) * 4.0
+	sprite.rotation = sin(_bob_t * 9.0) * 0.05
+
+func _settle() -> void:
+	if sprite:
+		sprite.position.y = SPRITE_Y
+		sprite.rotation = 0.0
 
 func _pick_wander_target() -> void:
 	var cur := _world_to_cell(position)

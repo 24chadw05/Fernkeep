@@ -58,6 +58,8 @@ func setup(building: PlacedBuilding) -> void:
 		spr.scale          = px_size / Vector2(tex.get_width(), tex.get_height())
 		spr.z_index        = 1            # render above border/shadow
 		add_child(spr)
+		_add_smoke(sprite_path, px_size / Vector2(tex.get_width(), tex.get_height()))
+		_add_night_light(building, px_size)
 	else:
 		# Placeholder: white filled box with a 1 px inset so the border is visible
 		$Visual.position = Vector2(1, 1)
@@ -71,3 +73,69 @@ func setup(building: PlacedBuilding) -> void:
 	$Visual.mouse_filter    = Control.MOUSE_FILTER_IGNORE
 	$NameLabel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+
+# ── life: chimney smoke and lamplight ────────────────────────────────────────
+
+# Chimney tops, in art pixels of each sprite (tools/art/buildings.py draws
+# them; one art pixel is 4 file pixels). Buildings not listed have no chimney.
+const CHIMNEYS: Dictionary = {
+	"res://assets/buildings/House_Cottage.png": Vector2(32, 3),
+	"res://assets/buildings/House_Timber.png": Vector2(32, 3),
+	"res://assets/buildings/House_Stone.png": Vector2(32, 3),
+	"res://assets/buildings/House_Hay_3.png": Vector2(25, 3),
+	"res://assets/buildings/House_Hay_4_Purple.png": Vector2(32, 3),
+	"res://assets/buildings/Fern_h_house1_2x2.png": Vector2(32, 3),
+	"res://assets/buildings/Tavern.png": Vector2(47, 1),
+	"res://assets/buildings/Grand_Tavern.png": Vector2(51, 0),
+	"res://assets/buildings/Restaurant.png": Vector2(48, 1),
+	"res://assets/buildings/Guild_Hall.png": Vector2(13, 0),
+	"res://assets/buildings/Blacksmith.png": Vector2(8, 0),
+}
+
+func _add_smoke(sprite_path: String, sprite_scale: Vector2) -> void:
+	if not CHIMNEYS.has(sprite_path):
+		return
+	var p := CPUParticles2D.new()
+	p.texture = load("res://assets/fx/smoke.png")
+	p.position = CHIMNEYS[sprite_path] * 4.0 * sprite_scale
+	p.z_index = 2
+	p.amount = 7
+	p.lifetime = 3.6
+	p.preprocess = 3.6
+	p.direction = Vector2(0.25, -1)
+	p.spread = 12.0
+	p.gravity = Vector2(6, -4)
+	p.initial_velocity_min = 14.0
+	p.initial_velocity_max = 22.0
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.6))
+	grow.add_point(Vector2(1, 1.8))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.75))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	p.color_ramp = fade
+	# the forge breathes darker, busier smoke
+	if sprite_path.ends_with("Blacksmith.png"):
+		p.amount = 10
+		p.modulate = Color(0.7, 0.68, 0.66)
+	add_child(p)
+
+# A warm pool of light at the door, switched on at night by Atmosphere.
+func _add_night_light(building: PlacedBuilding, px_size: Vector2) -> void:
+	if building.get_data().get("category", "") == "decor":
+		return
+	var l := PointLight2D.new()
+	l.texture = load("res://assets/fx/light.png")
+	l.position = Vector2(px_size.x / 2.0, px_size.y * 0.78)
+	l.texture_scale = clampf(px_size.x / 220.0, 0.8, 1.5)
+	l.color = Color(1.0, 0.74, 0.4)
+	l.energy = 0.0
+	l.visible = false
+	l.add_to_group("night_light")
+	add_child(l)
+	var atmo = get_tree().get_root().get_node_or_null("Node2D/Atmosphere")
+	if atmo:
+		atmo.call_deferred("refresh")

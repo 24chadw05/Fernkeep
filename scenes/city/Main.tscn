@@ -35,6 +35,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/KitchenPanel.tscn" id="35_kitchen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TutorialOverlay.tscn" id="36_tutorial"]
 [ext_resource type="Script" uid="uid://bwwpicaemilvb" path="res://scripts/systems/FootpathOverlay.gd" id="37_footpaths"]
+[ext_resource type="Script" path="res://scripts/systems/Atmosphere.gd" id="38_atmosphere"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3pl5x"]
 texture = ExtResource("2_ground")
@@ -256,5 +257,10 @@ script = ExtResource("37_footpaths")
 [node name="Buildings" type="Node2D" parent="." unique_id=943095160]
 
 [node name="NPCs" type="Node2D" parent="." unique_id=948980052]
+z_index = 2
 
 [node name="Travellers" type="Node2D" parent="." unique_id=1595535589]
+z_index = 2
+
+[node name="Atmosphere" type="Node2D" parent="."]
+script = ExtResource("38_atmosphere")

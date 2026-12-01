@@ -37,15 +37,156 @@ const MARGIN: int = 4
 
 var _port_repaired: bool = false
 
+# Animated tiles (FERN_anim_atlas: 4 frames each) and ground details
+# (FERN_detail_atlas: one 16x16 sprite per column). Both atlases are generated
+# by tools/art/living.py and registered here in code, so the scene's TileSet
+# only has to know about the static atlas.
+const ANIM_SOURCE := 2
+const DETAIL_SOURCE := 3
+const WINTER_SOURCE := 4   # FERN_winter_atlas: snowy versions of grass 0-10
+var _winter: bool = false
+const ANIM_WATER := Vector2i(0, 0)
+const ANIM_SHALLOW := Vector2i(4, 0)
+const ANIM_FOREST := Vector2i(8, 0)
+const DETAIL_LAYER := 1
+# detail columns by kind (see living.detail_atlas)
+const D_FLOWERS := [0, 1, 2, 3, 13]
+const D_GRASS := [4, 5, 12]
+const D_SOLID := [6, 7, 8, 9, 10, 11]   # bushes, stones, mushrooms, log
+const D_REEDS := 14
+const D_PEBBLES := 15
+
 func _ready() -> void:
+	_register_sources()
 	generate_world()
+
+func _register_sources() -> void:
+	if not tile_set.has_source(ANIM_SOURCE):
+		var anim := TileSetAtlasSource.new()
+		anim.texture = load("res://assets/tilesets/FERN_anim_atlas.png")
+		anim.texture_region_size = Vector2i(64, 64)
+		for spec in [[ANIM_WATER, 0.55], [ANIM_SHALLOW, 0.45], [ANIM_FOREST, 0.9]]:
+			var at: Vector2i = spec[0]
+			anim.create_tile(at)
+			anim.set_tile_animation_columns(at, 4)
+			anim.set_tile_animation_frames_count(at, 4)
+			anim.set_tile_animation_mode(at, TileSetAtlasSource.TILE_ANIMATION_MODE_RANDOM_START_TIMES)
+			for f in 4:
+				anim.set_tile_animation_frame_duration(at, f, float(spec[1]))
+		tile_set.add_source(anim, ANIM_SOURCE)
+	if not tile_set.has_source(DETAIL_SOURCE):
+		var det := TileSetAtlasSource.new()
+		det.texture = load("res://assets/tilesets/FERN_detail_atlas.png")
+		det.texture_region_size = Vector2i(64, 64)
+		for i in 16:
+			det.create_tile(Vector2i(i, 0))
+		tile_set.add_source(det, DETAIL_SOURCE)
+	if not tile_set.has_source(WINTER_SOURCE):
+		var win := TileSetAtlasSource.new()
+		win.texture = load("res://assets/tilesets/FERN_winter_atlas.png")
+		win.texture_region_size = Vector2i(64, 64)
+		for i in 11:
+			win.create_tile(Vector2i(i, 0))
+		tile_set.add_source(win, WINTER_SOURCE)
+	while get_layers_count() <= DETAIL_LAYER:
+		add_layer(-1)
+	set_layer_name(DETAIL_LAYER, "Details")
 
 func generate_world() -> void:
 	clear()
 	for y in range(MapLayout.VIEW_MIN.y - MARGIN, MapLayout.VIEW_MAX.y + MARGIN + 1):
 		for x in range(MapLayout.VIEW_MIN.x - MARGIN, MapLayout.VIEW_MAX.x + MARGIN + 1):
 			var c := Vector2i(x, y)
+			_paint_ground(c)
+			restore_detail(c)
+
+func _paint_ground(c: Vector2i) -> void:
+	match MapLayout.terrain(c):
+		MapLayout.T.WATER, MapLayout.T.PORT:
+			set_cell(0, c, ANIM_SOURCE, ANIM_WATER)
+		MapLayout.T.SHALLOW:
+			set_cell(0, c, ANIM_SOURCE, ANIM_SHALLOW)
+		MapLayout.T.FOREST:
+			set_cell(0, c, ANIM_SOURCE, ANIM_FOREST)
+		MapLayout.T.GRASS:
+			set_cell(0, c, WINTER_SOURCE if _winter else STATIC_SOURCE, _tile_for(c))
+		_:
 			set_cell(0, c, STATIC_SOURCE, _tile_for(c))
+
+# Snow over the grass in winter (and the flowers under it); melts in spring.
+func set_winter(on: bool) -> void:
+	if on == _winter:
+		return
+	_winter = on
+	for y in range(MapLayout.LAND_MIN.y, MapLayout.LAND_MAX.y + 1):
+		for x in range(MapLayout.LAND_MIN.x, MapLayout.LAND_MAX.x + 1):
+			var c := Vector2i(x, y)
+			if MapLayout.terrain(c) != MapLayout.T.GRASS:
+				continue
+			_paint_ground(c)
+			if not _covered(c):
+				erase_cell(DETAIL_LAYER, c)
+				restore_detail(c)
+
+# Cells under a building or road keep their detail cleared.
+func _covered(c: Vector2i) -> bool:
+	if RoadManager.is_road(c):
+		return true
+	var bg = get_parent().get_node_or_null("BuildGrid")
+	return bg != null and bg.grid.has(c)
+
+# ── ground details ───────────────────────────────────────────────────────────
+# Deterministic: the same cell always gets the same flower or stone, so
+# nothing needs saving — details are cleared under buildings and roads and put
+# back exactly as they were when those are removed.
+
+static func _hash(c: Vector2i) -> int:
+	var h := (c.x * 73856093) ^ (c.y * 19349663)
+	h = (h ^ (h >> 13)) * 1274126177
+	return absi(h ^ (h >> 16))
+
+func _detail_for(c: Vector2i) -> int:
+	var t := MapLayout.terrain(c)
+	var h := _hash(c)
+	var roll := h % 1000
+	if t == MapLayout.T.GRASS:
+		# flowers drift in patches: more of them where a low-frequency hash agrees
+		var patch := _hash(Vector2i(c.x >> 3, c.y >> 3)) % 3 == 0
+		if _winter:
+			# under the snow only the sturdy things show: bushes, stones, logs
+			return D_SOLID[(h >> 4) % D_SOLID.size()] if roll >= 130 and roll < 148 else -1
+		if roll < (90 if patch else 25):
+			return D_FLOWERS[(h >> 4) % D_FLOWERS.size()]
+		if roll < 130:
+			return D_GRASS[(h >> 4) % D_GRASS.size()]
+		if roll < 148:
+			return D_SOLID[(h >> 4) % D_SOLID.size()]
+		return -1
+	if t == MapLayout.T.SAND:
+		var by_sea := MapLayout.terrain(c + Vector2i.LEFT) == MapLayout.T.SHALLOW
+		if by_sea and roll < 120:
+			return D_REEDS
+		if roll < 50:
+			return D_PEBBLES
+	return -1
+
+func clear_detail(c: Vector2i) -> void:
+	erase_cell(DETAIL_LAYER, c)
+
+func restore_detail(c: Vector2i) -> void:
+	var d := _detail_for(c)
+	if d >= 0:
+		set_cell(DETAIL_LAYER, c, DETAIL_SOURCE, Vector2i(d, 0))
+
+func clear_details_rect(origin: Vector2i, size: Vector2i) -> void:
+	for x in range(origin.x, origin.x + size.x):
+		for y in range(origin.y, origin.y + size.y):
+			clear_detail(Vector2i(x, y))
+
+func restore_details_rect(origin: Vector2i, size: Vector2i) -> void:
+	for x in range(origin.x, origin.x + size.x):
+		for y in range(origin.y, origin.y + size.y):
+			restore_detail(Vector2i(x, y))
 
 func _tile_for(c: Vector2i) -> Vector2i:
 	match MapLayout.terrain(c):

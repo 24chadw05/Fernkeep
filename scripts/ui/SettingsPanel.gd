@@ -5,6 +5,7 @@ extends Control
 @onready var music_slider: HSlider = $Center/Panel/Margin/VBox/MusicRow/MusicSlider
 @onready var sfx_slider: HSlider = $Center/Panel/Margin/VBox/SfxRow/SfxSlider
 var _scale_option: OptionButton
+var _daynight: CheckButton
 const SCALE_CHOICES: Array = [["auto", "Automatic"], ["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["huge", "Huge"]]
 
 func _ready() -> void:
@@ -16,6 +17,24 @@ func _ready() -> void:
 	res_option.add_item("1920 × 1080  (1080p)", 0)
 	res_option.add_item("2560 × 1440  (1440p)", 1)
 	res_option.add_item("1280 × 720   (720p)",  2)
+
+	# Day & night following the real clock (Atmosphere)
+	var dn_row := HBoxContainer.new()
+	var dn_lbl := Label.new()
+	dn_lbl.text = "Day & night follow your clock"
+	dn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dn_row.add_child(dn_lbl)
+	_daynight = CheckButton.new()
+	_daynight.toggled.connect(func(on):
+		SaveManager.settings["daynight"] = on
+		SaveManager.save_settings()
+		var atmo = get_tree().get_root().get_node_or_null("Node2D/Atmosphere")
+		if atmo:
+			atmo.refresh()
+	)
+	dn_row.add_child(_daynight)
+	$Center/Panel/Margin/VBox.add_child(dn_row)
+	$Center/Panel/Margin/VBox.move_child(dn_row, $Center/Panel/Margin/VBox/AutosaveRow.get_index() + 1)
 
 	# Window resolution means nothing on a phone or tablet
 	$Center/Panel/Margin/VBox/ResolutionRow.visible = not OS.has_feature("mobile")
@@ -58,6 +77,7 @@ func open() -> void:
 	# Sync controls to current settings
 	autosave_btn.button_pressed = SaveManager.settings.get("autosave", true)
 	music_slider.set_value_no_signal(float(SaveManager.settings.get("music_volume", 0.6)))
+	_daynight.set_pressed_no_signal(bool(SaveManager.settings.get("daynight", true)))
 	var current := str(SaveManager.settings.get("ui_scale", "auto"))
 	for i in SCALE_CHOICES.size():
 		if SCALE_CHOICES[i][0] == current:

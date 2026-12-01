@@ -282,9 +282,19 @@ func _on_building_removed(building: PlacedBuilding) -> void:
 	var build_grid = get_node_or_null("BuildGrid")
 	if build_grid:
 		build_grid.free_cells(building.grid_origin, building.get_size())
+	var w = _world()
+	if w:
+		w.restore_details_rect(building.grid_origin, building.get_size())
 
-func _on_building_moved(building: PlacedBuilding, _old_origin: Vector2i) -> void:
+func _world() -> Node:
+	return get_node_or_null("TileMap")
+
+func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
 	MapManager.buildings_changed()   # paths route around the new footprint
+	var w = _world()
+	if w:
+		w.restore_details_rect(old_origin, building.get_size())
+		w.clear_details_rect(building.grid_origin, building.get_size())
 	var container = get_node_or_null("Buildings")
 	if container:
 		var node = container.get_node_or_null(building.id)
@@ -293,6 +303,9 @@ func _on_building_moved(building: PlacedBuilding, _old_origin: Vector2i) -> void
 
 func _on_building_placed(building: PlacedBuilding) -> void:
 	_spawn_building_node(building)
+	var w = _world()
+	if w:
+		w.clear_details_rect(building.grid_origin, building.get_size())
 	if building.building_id == "house":
 		CitizenManager.reset_wage_pressure()
 
@@ -327,9 +340,15 @@ func _on_citizen_arrived(npc: NPC) -> void:
 
 func _on_road_painted(cell: Vector2i, road_type: String) -> void:
 	_spawn_road_node(cell, road_type)
+	var w = _world()
+	if w:
+		w.clear_detail(cell)
 
 func _on_road_erased(cell: Vector2i) -> void:
 	_remove_road_node(cell)
+	var w = _world()
+	if w:
+		w.restore_detail(cell)
 
 func _spawn_road_node(cell: Vector2i, road_type: String) -> void:
 	var container := get_node_or_null("Roads")
@@ -530,12 +549,17 @@ func _rebuild_visuals_from_save() -> void:
 	var build_grid = get_node_or_null("BuildGrid")
 	for building in BuildingManager.get_all_buildings():
 		_spawn_building_node(building)
+		if _world():
+			_world().clear_details_rect(building.grid_origin, building.get_size())
 		if build_grid:
 			build_grid.occupy_cells(building.grid_origin, building.get_size(), building.id)
 	for npc in CitizenManager.citizens:
 		_spawn_citizen_node(npc)
 	for cell in RoadManager.road_cells:
 		_spawn_road_node(cell, RoadManager.road_cells[cell])
+		var w = _world()
+		if w:
+			w.clear_detail(cell)
 	_sync_port_visuals()
 	print("[GameManager] Visuals rebuilt from save.")
 
