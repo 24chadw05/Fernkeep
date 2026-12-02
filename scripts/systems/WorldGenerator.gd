@@ -56,9 +56,21 @@ const D_SOLID := [6, 7, 8, 9, 10, 11]   # bushes, stones, mushrooms, log
 const D_REEDS := 14
 const D_PEBBLES := 15
 
+# The forest edge is a staggered double row of full-size trees standing on the
+# treeline, so the woods have real 3/4 depth instead of a flat strip of tiles.
+# The trail is kept clear for people walking in.
+const TREELINE_TEXTURES: Array = [
+	"res://assets/decor/Forest_Tree_1.png",
+	"res://assets/decor/Forest_Tree_2.png",
+	"res://assets/decor/Forest_Tree_3.png",
+]
+const TRUNK_BASE := 52.0   # px from a forest tree sprite's centre down to its roots
+var _treeline: Node2D
+
 func _ready() -> void:
 	_register_sources()
 	generate_world()
+	_plant_treeline()
 
 func _register_sources() -> void:
 	if not tile_set.has_source(ANIM_SOURCE):
@@ -99,6 +111,31 @@ func generate_world() -> void:
 			var c := Vector2i(x, y)
 			_paint_ground(c)
 			restore_detail(c)
+
+func _plant_treeline() -> void:
+	if _treeline:
+		_treeline.queue_free()
+	_treeline = Node2D.new()
+	_treeline.name = "Treeline"
+	_treeline.add_to_group("season_tint")   # Atmosphere tints it with the ground
+	add_child(_treeline)
+	var texs: Array = TREELINE_TEXTURES.map(func(path): return load(path))
+	var trail_x := MapLayout.TRAIL_X * 64.0 + 32.0
+	for row in 2:   # the back row first, so the front row overlaps it
+		var base_y := float(MapLayout.LAND_MIN.y - 1 + row) * 64.0 - 4.0 - (24.0 if row == 0 else 0.0)
+		var x := MapLayout.LAND_MIN.x * 64.0 + (0.0 if row == 1 else 40.0)
+		var k := 0
+		while x < (MapLayout.LAND_MAX.x + 1) * 64.0:
+			var h := _hash(Vector2i(k, row * 97 + 13))
+			k += 1
+			if absf(x - trail_x) > 100.0:
+				var s := Sprite2D.new()
+				s.texture = texs[h % texs.size()]
+				s.position = Vector2(x, base_y - TRUNK_BASE + float(h % 9))
+				if row == 0:
+					s.self_modulate = Color(0.8, 0.84, 0.82)   # further into the shade
+				_treeline.add_child(s)
+			x += 62.0 + float(h % 34)
 
 func _paint_ground(c: Vector2i) -> void:
 	match MapLayout.terrain(c):

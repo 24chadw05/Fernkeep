@@ -8,7 +8,6 @@ extends Control
 @onready var close_button: Button = $Panel/CloseButton
 @onready var arrival_list: VBoxContainer = $Panel/ScrollContainer/ArrivalList
 
-const VILLAGER_VARIANTS: int = 5
 
 func _ready() -> void:
 	visible = false
@@ -63,7 +62,7 @@ func _build_card(npc: NPC, can_accept: bool) -> Control:
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var idx = (absi(npc.id.hash()) % VILLAGER_VARIANTS) + 1
+	var idx = npc.look_index()
 	portrait.texture = load("res://assets/sprites/villager_%d.png" % idx)
 	row.add_child(portrait)
 

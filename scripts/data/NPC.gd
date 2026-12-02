@@ -84,6 +84,14 @@ func recalculate_pay_happiness(fair_daily_wage: float) -> void:
 	pay_happiness = clamp((ratio - 0.8) * 100.0, -20.0, 25.0)
 	calculate_happiness()
 
+# Which of the villager looks this citizen wears (1-based; assets/sprites/
+# villager_N.png and walk/villager_N.png). One place, so the walker on the map
+# and every portrait always agree.
+const LOOKS: int = 12
+
+func look_index() -> int:
+	return (absi(id.hash()) % LOOKS) + 1
+
 func get_full_name() -> String:
 	return first_name + " " + last_name
 

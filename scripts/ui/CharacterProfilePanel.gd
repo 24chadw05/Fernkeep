@@ -3,7 +3,6 @@ extends Control
 # Read-only full-profile card for a single NPC. Opened by the small "ⓘ" button
 # next to a citizen's name in the building menus, via SignalBus.
 
-const VILLAGER_VARIANTS: int = 6
 
 @onready var panel: Panel = $Panel
 @onready var title_label: Label = $Panel/Title
@@ -34,7 +33,7 @@ func _build(npc: NPC) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	var portrait := TextureRect.new()
-	var idx = (absi(npc.id.hash()) % VILLAGER_VARIANTS) + 1
+	var idx = npc.look_index()
 	var tex: Texture2D = load("res://assets/sprites/villager_%d.png" % idx)
 	if tex:
 		portrait.texture = tex

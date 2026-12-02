@@ -12,7 +12,6 @@ extends Node2D
 # Citizens without a home or a job stroll the road network instead.
 
 const TILE_SIZE: int = 64
-const VILLAGER_VARIANTS: int = 6
 
 var speed: float = 55.0
 var npc_data: NPC = null
@@ -26,8 +25,9 @@ var _dwell: float = 0.0            # time left inside a building / pausing
 var _went_off_road: bool = false   # this leg has touched grass
 var _last_cell: Vector2i = Vector2i(-99999, -99999)
 var _wander_target: Vector2 = Vector2.ZERO
-var _bob_t: float = 0.0
-const SPRITE_Y := -24.0   # Citizen.tscn rests the sprite here
+var _anim_t: float = 0.0
+const WALK_FPS := 8.0
+enum Facing { DOWN, UP, SIDE }    # rows of the walk sheet
 
 @onready var name_label: Label = $NameLabel
 @onready var sprite: Sprite2D = $Sprite
@@ -44,14 +44,18 @@ func setup(npc: NPC) -> void:
 		name_label.text = npc.first_name
 	_apply_variant()
 
-# Each citizen gets a stable villager look derived from their id
+# Each citizen gets a stable villager look derived from their id. The walk
+# sheet is 4 frames across; rows are walking down, up and sideways (right,
+# mirrored for left).
 func _apply_variant() -> void:
 	if npc_data == null or sprite == null:
 		return
-	var idx = (absi(npc_data.id.hash()) % VILLAGER_VARIANTS) + 1
-	var tex: Texture2D = load("res://assets/sprites/villager_%d.png" % idx)
+	var tex: Texture2D = load("res://assets/sprites/walk/villager_%d.png" % npc_data.look_index())
 	if tex:
 		sprite.texture = tex
+		sprite.hframes = 4
+		sprite.vframes = 3
+		sprite.frame = 0
 
 # ── the routine ───────────────────────────────────────────────────────────────
 
@@ -88,6 +92,7 @@ func _begin() -> void:
 		_wander_target = position
 
 func _enter(new_mode: int, dwell: float) -> void:
+	_settle()
 	mode = new_mode
 	_dwell = dwell
 	_set_indoors(new_mode == Mode.AT_HOME or new_mode == Mode.AT_WORK)
@@ -156,14 +161,12 @@ func _walk_path(delta: float) -> void:
 	var target := _cell_center(next_cell)
 	var dir := target - position
 	var step := speed * delta
-	_bob(delta)
+	_animate(delta, dir)
 	if dir.length() <= step:
 		position = target
 		_path.pop_front()
 	else:
 		position += dir.normalized() * step
-	if sprite and absf(dir.x) > 0.5:
-		sprite.flip_h = dir.x < 0
 
 # Record how this commute went; the happiness hit follows the flag.
 func _finish_leg(off_road: bool) -> void:
@@ -184,22 +187,24 @@ func _wander(delta: float) -> void:
 		_pick_wander_target()
 		return
 	position += dir.normalized() * speed * 0.6 * delta
-	_bob(delta)
-	if sprite:
-		sprite.flip_h = dir.x < 0
+	_animate(delta, dir, 0.6)
 
-# A little hop in each step, so walking reads as walking at any zoom.
-func _bob(delta: float) -> void:
-	if sprite == null:
+# Face the way we're going and step through the walk cycle.
+func _animate(delta: float, dir: Vector2, pace: float = 1.0) -> void:
+	if sprite == null or sprite.hframes < 4:
 		return
-	_bob_t += delta
-	sprite.position.y = SPRITE_Y - absf(sin(_bob_t * 9.0)) * 4.0
-	sprite.rotation = sin(_bob_t * 9.0) * 0.05
+	var row: int = Facing.SIDE
+	if absf(dir.y) > absf(dir.x):
+		row = Facing.DOWN if dir.y > 0 else Facing.UP
+	sprite.flip_h = row == Facing.SIDE and dir.x < 0
+	_anim_t += delta * WALK_FPS * pace
+	sprite.frame = row * 4 + int(_anim_t) % 4
 
+# Standing still: the first frame of whichever way we were facing.
 func _settle() -> void:
-	if sprite:
-		sprite.position.y = SPRITE_Y
-		sprite.rotation = 0.0
+	if sprite and sprite.hframes >= 4:
+		sprite.frame = (sprite.frame / 4) * 4
+	_anim_t = 0.0
 
 func _pick_wander_target() -> void:
 	var cur := _world_to_cell(position)

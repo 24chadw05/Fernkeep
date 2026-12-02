@@ -181,6 +181,11 @@ func _apply_season(animate: bool) -> void:
 	if world == null:
 		return
 	var tint: Color = SEASON_TINTS[clampi(TimeManager.current_season_index, 0, 3)]
+	for n in get_tree().get_nodes_in_group("season_tint"):
+		if animate:
+			create_tween().tween_property(n, "modulate", tint, 4.0)
+		else:
+			n.modulate = tint
 	for layer in world.get_layers_count():
 		if animate:
 			var from := world.get_layer_modulate(layer)
