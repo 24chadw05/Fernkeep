@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://l6m0lvt5604v"
-path="res://.godot/imported/leash_1.png-f1b2c5a1c06b69456b68e1d96476b5ac.ctex"
+uid="uid://b62qg1fufrv1s"
+path="res://.godot/imported/Forest_Tree_3_Snow.png-eeaee5e5d1479d315f219a4c2524cff2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/travellers/leash_1.png"
-dest_files=["res://.godot/imported/leash_1.png-f1b2c5a1c06b69456b68e1d96476b5ac.ctex"]
+source_file="res://assets/decor/Forest_Tree_3_Snow.png"
+dest_files=["res://.godot/imported/Forest_Tree_3_Snow.png-eeaee5e5d1479d315f219a4c2524cff2.ctex"]
 
 [params]
 

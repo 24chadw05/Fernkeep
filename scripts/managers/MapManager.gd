@@ -150,7 +150,7 @@ func wear_alpha(c: Vector2i) -> float:
 	var w := float(wear.get(c, 0.0))
 	if w < WEAR_VISIBLE:
 		return 0.0
-	return clampf((w - WEAR_VISIBLE) / (WEAR_MAX * 0.6), 0.25, 0.9)
+	return clampf((w - WEAR_VISIBLE) / (WEAR_MAX * 0.6), 0.4, 0.9)
 
 func _clear_wear(c: Vector2i) -> void:
 	if wear.erase(c):

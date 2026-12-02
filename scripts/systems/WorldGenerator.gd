@@ -97,7 +97,7 @@ func _register_sources() -> void:
 		var win := TileSetAtlasSource.new()
 		win.texture = load("res://assets/tilesets/FERN_winter_atlas.png")
 		win.texture_region_size = Vector2i(64, 64)
-		for i in 11:
+		for i in 14:   # 0-10 snowy grass, 11 forest, 12 treeline edge, 13 forest trail
 			win.create_tile(Vector2i(i, 0))
 		tile_set.add_source(win, WINTER_SOURCE)
 	while get_layers_count() <= DETAIL_LAYER:
@@ -131,6 +131,9 @@ func _plant_treeline() -> void:
 			if absf(x - trail_x) > 100.0:
 				var s := Sprite2D.new()
 				s.texture = texs[h % texs.size()]
+				s.set_meta("summer", TREELINE_TEXTURES[h % texs.size()])
+				if _winter:
+					s.texture = load(TREELINE_TEXTURES[h % texs.size()].replace(".png", "_Snow.png"))
 				s.position = Vector2(x, base_y - TRUNK_BASE + float(h % 9))
 				if row == 0:
 					s.self_modulate = Color(0.8, 0.84, 0.82)   # further into the shade
@@ -144,7 +147,14 @@ func _paint_ground(c: Vector2i) -> void:
 		MapLayout.T.SHALLOW:
 			set_cell(0, c, ANIM_SOURCE, ANIM_SHALLOW)
 		MapLayout.T.FOREST:
-			set_cell(0, c, ANIM_SOURCE, ANIM_FOREST)
+			if _winter:
+				set_cell(0, c, WINTER_SOURCE, Vector2i(11, 0))
+			else:
+				set_cell(0, c, ANIM_SOURCE, ANIM_FOREST)
+		MapLayout.T.FOREST_EDGE when _winter:
+			set_cell(0, c, WINTER_SOURCE, Vector2i(12, 0))
+		MapLayout.T.TRAIL when _winter:
+			set_cell(0, c, WINTER_SOURCE, Vector2i(13, 0))
 		MapLayout.T.GRASS:
 			set_cell(0, c, WINTER_SOURCE if _winter else STATIC_SOURCE, _tile_for(c))
 		_:
@@ -164,6 +174,17 @@ func set_winter(on: bool) -> void:
 			if not _covered(c):
 				erase_cell(DETAIL_LAYER, c)
 				restore_detail(c)
+	# the woods: canopy, treeline and trail, and the trees standing at the edge
+	for y in range(MapLayout.VIEW_MIN.y - MARGIN, MapLayout.LAND_MIN.y):
+		for x in range(MapLayout.VIEW_MIN.x - MARGIN, MapLayout.VIEW_MAX.x + MARGIN + 1):
+			var c := Vector2i(x, y)
+			var t := MapLayout.terrain(c)
+			if t == MapLayout.T.FOREST or t == MapLayout.T.FOREST_EDGE or t == MapLayout.T.TRAIL:
+				_paint_ground(c)
+	if _treeline:
+		for s in _treeline.get_children():
+			var path: String = s.get_meta("summer")
+			s.texture = load(path.replace(".png", "_Snow.png") if on else path)
 
 # Cells under a building or road keep their detail cleared.
 func _covered(c: Vector2i) -> bool:

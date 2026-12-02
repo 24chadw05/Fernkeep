@@ -416,8 +416,38 @@ func _on_placement_changed(active: bool) -> void:
 		return
 	var bg = _build_grid()
 	var id: String = bg.pending_building_id if bg else ""
-	var name := str(DataManager.get_building(id).get("name", id))
-	_place_label.text = "Tap the map to place the %s" % name
+	_place_name = str(DataManager.get_building(id).get("name", id))
+	_place_decor = DataManager.get_building(id).get("category", "") == "decor"
+	_update_place_hint()
+
+var _place_name := ""
+var _place_decor := false
+var _place_hint_acc := 0.0
+
+func _process(delta: float) -> void:
+	if _place_bar == null or not _place_bar.visible:
+		return
+	_place_hint_acc += delta
+	if _place_hint_acc >= 0.15:
+		_place_hint_acc = 0.0
+		_update_place_hint()
+
+# The ghost is tinted amber when it isn't touching a road; say what that means.
+func _update_place_hint() -> void:
+	var bg = _build_grid()
+	if bg == null:
+		return
+	var ok: bool = bg.can_place_here()
+	var road: bool = _place_decor or bg._footprint_touches_road(bg.hover_cell, bg.building_size)
+	if not ok:
+		_place_label.text = "The %s doesn't fit here" % _place_name
+		_place_label.add_theme_color_override("font_color", RED)
+	elif not road:
+		_place_label.text = "No road here yet: workers will cross the grass (unhappy) and wear a path"
+		_place_label.add_theme_color_override("font_color", Color(0.62, 0.38, 0.08))
+	else:
+		_place_label.text = "Tap the map to place the %s" % _place_name
+		_place_label.add_theme_color_override("font_color", INK)
 
 # ── toast (urgent messages only; everything else goes to the news) ──────────
 

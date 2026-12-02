@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bb028b5qcwjto"
-path="res://.godot/imported/leash_2.png-67581299417b150e8265a6d2e33e2a32.ctex"
+uid="uid://bgv21pqeplu31"
+path="res://.godot/imported/wood_atlas.png-0ab326a961cec7263555ce67aecaefea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/travellers/leash_2.png"
-dest_files=["res://.godot/imported/leash_2.png-67581299417b150e8265a6d2e33e2a32.ctex"]
+source_file="res://assets/roads/wood_atlas.png"
+dest_files=["res://.godot/imported/wood_atlas.png-0ab326a961cec7263555ce67aecaefea.ctex"]
 
 [params]
 

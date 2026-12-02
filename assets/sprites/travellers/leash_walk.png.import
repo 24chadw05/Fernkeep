@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkycbo2knslnq"
-path="res://.godot/imported/rider_2.png-7202eed3965d7ee3210f51595304c429.ctex"
+uid="uid://bhakpgth6yw15"
+path="res://.godot/imported/leash_walk.png-1edf370d6835dbc120d4ca554503b9d3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/travellers/rider_2.png"
-dest_files=["res://.godot/imported/rider_2.png-7202eed3965d7ee3210f51595304c429.ctex"]
+source_file="res://assets/sprites/travellers/leash_walk.png"
+dest_files=["res://.godot/imported/leash_walk.png-1edf370d6835dbc120d4ca554503b9d3.ctex"]
 
 [params]
 

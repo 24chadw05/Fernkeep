@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drjfx7sjsj3pj"
-path="res://.godot/imported/carriage_2.png-76925bd7aec724cd4565017ddfdbc30a.ctex"
+uid="uid://btqagnh6hpnw6"
+path="res://.godot/imported/dirt_atlas.png-6b275b7a952af74a8a3fce2105584104.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/travellers/carriage_2.png"
-dest_files=["res://.godot/imported/carriage_2.png-76925bd7aec724cd4565017ddfdbc30a.ctex"]
+source_file="res://assets/roads/dirt_atlas.png"
+dest_files=["res://.godot/imported/dirt_atlas.png-6b275b7a952af74a8a3fce2105584104.ctex"]
 
 [params]
 

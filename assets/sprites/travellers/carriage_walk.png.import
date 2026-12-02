@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://du2eup3hqu7g1"
-path="res://.godot/imported/rider_1.png-b1516f4df2c42578b18467468de94ee0.ctex"
+uid="uid://bmwyy4ua8rrhn"
+path="res://.godot/imported/carriage_walk.png-282fa18ccbff049112cd6484a31de889.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/travellers/rider_1.png"
-dest_files=["res://.godot/imported/rider_1.png-b1516f4df2c42578b18467468de94ee0.ctex"]
+source_file="res://assets/sprites/travellers/carriage_walk.png"
+dest_files=["res://.godot/imported/carriage_walk.png-282fa18ccbff049112cd6484a31de889.ctex"]
 
 [params]
 

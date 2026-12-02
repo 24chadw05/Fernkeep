@@ -181,3 +181,28 @@ func play_tapped() -> void:
 # Payday: a few coins hop out of every business that earned.
 func play_payday() -> void:
 	FX.burst(self, Vector2(_px_size.x / 2.0, _px_size.y * 0.3), FX.COIN, 4, 120.0, 260.0, 0.9, 0.5)
+
+# ── road access marker ────────────────────────────────────────────────────────
+# A little signpost bobs over any building whose door has no road, so it's
+# easy to see what still needs connecting. GameManager refreshes every
+# building's marker whenever roads or buildings change.
+var _road_marker: Sprite2D = null
+
+func update_road_marker() -> void:
+	var b := placed_building
+	var need: bool = b != null and b.building_id != "trade_port" \
+		and DataManager.get_building(b.building_id).get("category", "") != "decor" \
+		and not MapManager.has_road_access(b)
+	if need and _road_marker == null:
+		_road_marker = Sprite2D.new()
+		_road_marker.texture = load("res://assets/ui/icons/no_road.png")
+		_road_marker.position = Vector2(_px_size.x / 2.0, -14.0)
+		_road_marker.z_index = 20
+		add_child(_road_marker)
+		var tw := _road_marker.create_tween().set_loops()
+		tw.tween_property(_road_marker, "position:y", -24.0, 0.7).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(_road_marker, "position:y", -14.0, 0.7).set_trans(Tween.TRANS_SINE)
+	elif not need and _road_marker != null:
+		_road_marker.queue_free()
+		_road_marker = null
+

@@ -18,6 +18,7 @@ var _expanded_npc_id: String = ""
 
 var property_value_label: Label = null
 var daily_income_label: Label = null
+var road_warning: Label = null
 var production_label: Label = null
 var popularity_label: Label = null
 var residents_section: VBoxContainer = null
@@ -72,6 +73,17 @@ func _ready() -> void:
 	vbox.add_child(popularity_label)
 	vbox.move_child(popularity_label, daily_income_label.get_index() + 1)
 
+	# A building with no road at its door still works, but everyone who comes
+	# and goes trudges across the grass — say so, and what to do about it.
+	road_warning = Label.new()
+	road_warning.add_theme_font_size_override("font_size", 24)
+	road_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	road_warning.add_theme_color_override("font_color", Color(0.62, 0.38, 0.08))
+	road_warning.text = "No road to the door. People walking here cross the grass, which makes commuters unhappy and wears a dirt path. Build a road to it."
+	road_warning.visible = false
+	vbox.add_child(road_warning)
+	vbox.move_child(road_warning, tier_label.get_index() + 1)
+
 	# Residents section — shown for house buildings
 	residents_section = VBoxContainer.new()
 	residents_section.visible = false
@@ -115,6 +127,9 @@ func _populate(building: PlacedBuilding) -> void:
 	tier_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if building.is_broken():
 		tier_label.text = "Run down — repair it to open for trade"
+	road_warning.visible = building.building_id != "trade_port" \
+		and DataManager.get_building(building.building_id).get("category", "") != "decor" \
+		and not MapManager.has_road_access(building)
 	# The coastal Trade Port belongs to the map: it can't be sold (or rebuilt).
 	sell_button.visible = building.building_id != "trade_port"
 

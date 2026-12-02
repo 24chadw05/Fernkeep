@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bieg5sbft2kcr"
-path="res://.godot/imported/carriage_1.png-b92a9e3a7d75cc00eefbb536f317f12c.ctex"
+uid="uid://j8a4jpk05aul"
+path="res://.godot/imported/Forest_Tree_2_Snow.png-295e63effba773dcc16277ff9e9b096d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/travellers/carriage_1.png"
-dest_files=["res://.godot/imported/carriage_1.png-b92a9e3a7d75cc00eefbb536f317f12c.ctex"]
+source_file="res://assets/decor/Forest_Tree_2_Snow.png"
+dest_files=["res://.godot/imported/Forest_Tree_2_Snow.png-295e63effba773dcc16277ff9e9b096d.ctex"]
 
 [params]
 

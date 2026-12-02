@@ -323,6 +323,7 @@ func _world() -> Node:
 	return get_node_or_null("TileMap")
 
 func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
+	_refresh_road_markers()
 	MapManager.buildings_changed()   # paths route around the new footprint
 	var w = _world()
 	if w:
@@ -339,6 +340,7 @@ func building_node(building: PlacedBuilding) -> Node:
 	return container.get_node_or_null(NodePath(building.id)) if container else null
 
 func _on_building_placed(building: PlacedBuilding) -> void:
+	_refresh_road_markers()
 	_spawn_building_node(building)
 	var n = building_node(building)
 	if n:
@@ -381,17 +383,54 @@ func _on_citizen_arrived(npc: NPC) -> void:
 
 # ── Road visuals ──────────────────────────────────────────────────────────────
 
+# Signposts over buildings with no road: refreshed (at most once a frame)
+# whenever roads or buildings change.
+var _markers_pending := false
+
+func _refresh_road_markers() -> void:
+	if _markers_pending:
+		return
+	_markers_pending = true
+	call_deferred("_do_refresh_road_markers")
+
+func _do_refresh_road_markers() -> void:
+	_markers_pending = false
+	var container := get_node_or_null("Buildings")
+	if container == null:
+		return
+	for n in container.get_children():
+		if n.has_method("update_road_marker"):
+			n.update_road_marker()
+
 func _on_road_painted(cell: Vector2i, road_type: String) -> void:
 	_spawn_road_node(cell, road_type)
+	_refresh_road_markers()
 	var w = _world()
 	if w:
 		w.clear_detail(cell)
 
 func _on_road_erased(cell: Vector2i) -> void:
 	_remove_road_node(cell)
+	_refresh_road_markers()
 	var w = _world()
 	if w:
 		w.restore_detail(cell)
+
+# Roads join up: each cell shows one of 16 pieces from assets/roads/<type>_atlas
+# (4x4 tiles, index = N*1 + E*2 + S*4 + W*8 for neighbours that are also road,
+# trail or boardwalk), so straights, corners, T-junctions and crossroads draw
+# themselves. Painting or erasing a cell refreshes its neighbours too.
+const _ROAD_DIRS: Array = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
+static func road_links(cell: Vector2i) -> bool:
+	return RoadManager.is_road(cell) or MapLayout.is_path_like(cell)
+
+static func road_mask(cell: Vector2i) -> int:
+	var m := 0
+	for i in 4:
+		if road_links(cell + _ROAD_DIRS[i]):
+			m |= 1 << i
+	return m
 
 func _spawn_road_node(cell: Vector2i, road_type: String) -> void:
 	var container := get_node_or_null("Roads")
@@ -399,22 +438,29 @@ func _spawn_road_node(cell: Vector2i, road_type: String) -> void:
 		return
 	var node_name := "road_%d_%d" % [cell.x, cell.y]
 	if container.has_node(node_name):
-		return  # already exists (e.g. double-paint)
-
+		container.get_node(node_name).free()   # repainted with another surface
 	var sprite := Sprite2D.new()
 	sprite.name = node_name
 	sprite.centered = false
-	var tex: Texture2D = load("res://assets/roads/%s.png" % road_type)
-	if tex:
-		sprite.texture = tex
-		var tex_size := tex.get_size()
-		if tex_size.x > 0 and tex_size.y > 0:
-			sprite.scale = Vector2(float(TILE_SIZE) / tex_size.x, float(TILE_SIZE) / tex_size.y)
-	else:
-		# Fallback: colored rect drawn via CanvasItem if texture missing
+	var tex: Texture2D = load("res://assets/roads/%s_atlas.png" % road_type)
+	if tex == null:
 		push_warning("[GameManager] Road texture not found: %s" % road_type)
+		return
+	sprite.texture = tex
+	sprite.region_enabled = true
 	sprite.position = Vector2(cell.x * TILE_SIZE, cell.y * TILE_SIZE)
 	container.add_child(sprite)
+	_refresh_road_piece(cell)
+	for d in _ROAD_DIRS:
+		_refresh_road_piece(cell + d)
+
+func _refresh_road_piece(cell: Vector2i) -> void:
+	var container := get_node_or_null("Roads")
+	var sprite := container.get_node_or_null("road_%d_%d" % [cell.x, cell.y]) as Sprite2D if container else null
+	if sprite == null:
+		return
+	var m := road_mask(cell)
+	sprite.region_rect = Rect2((m % 4) * TILE_SIZE, (m / 4) * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 
 func _remove_road_node(cell: Vector2i) -> void:
 	var container := get_node_or_null("Roads")
@@ -422,7 +468,9 @@ func _remove_road_node(cell: Vector2i) -> void:
 		return
 	var node := container.get_node_or_null("road_%d_%d" % [cell.x, cell.y])
 	if node:
-		node.queue_free()
+		node.free()
+	for d in _ROAD_DIRS:
+		_refresh_road_piece(cell + d)
 
 # ── Building / citizen visuals ────────────────────────────────────────────────
 
@@ -590,6 +638,7 @@ func _join_readable(parts: Array) -> String:
 	return "%s, and %s" % [", ".join(PackedStringArray(head)), parts[parts.size() - 1]]
 
 func _rebuild_visuals_from_save() -> void:
+	_refresh_road_markers()
 	var build_grid = get_node_or_null("BuildGrid")
 	for building in BuildingManager.get_all_buildings():
 		_spawn_building_node(building)

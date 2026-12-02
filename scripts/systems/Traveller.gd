@@ -9,19 +9,20 @@ extends Node2D
 
 const TILE_SIZE: int = 64
 
-# type → the two walk frames that get cycled for a simple animation
-const TYPE_FRAMES: Dictionary = {
-	"carriage": ["res://assets/sprites/travellers/carriage_1.png", "res://assets/sprites/travellers/carriage_2.png"],
-	"rider":    ["res://assets/sprites/travellers/rider_1.png",    "res://assets/sprites/travellers/rider_2.png"],
-	"leash":    ["res://assets/sprites/travellers/leash_1.png",    "res://assets/sprites/travellers/leash_2.png"],
+# type → its walk sheet: 2 frames across; rows are walking toward the viewer,
+# away, and sideways (right, mirrored for left), like the citizens' sheets.
+const TYPE_SHEETS: Dictionary = {
+	"carriage": "res://assets/sprites/travellers/carriage_walk.png",
+	"rider":    "res://assets/sprites/travellers/rider_walk.png",
+	"leash":    "res://assets/sprites/travellers/leash_walk.png",
 }
 const TYPES: Array = ["carriage", "rider", "leash"]
 
 var speed: float = 60.0
 var traveller_type: String = "rider"
-var _frames: Array = []
 var _frame_idx: int = 0
 var _frame_timer: float = 0.0
+var _row: int = 2
 const FRAME_TIME: float = 0.35
 
 # A visit: in from the forest trail to one of the town's public buildings,
@@ -43,12 +44,12 @@ func setup(type: String = "") -> void:
 func _ready() -> void:
 	if traveller_type not in TYPES:
 		traveller_type = TYPES[randi() % TYPES.size()]
-	for path in TYPE_FRAMES[traveller_type]:
-		var tex: Texture2D = load(path)
-		if tex:
-			_frames.append(tex)
-	if sprite and not _frames.is_empty():
-		sprite.texture = _frames[0]
+	var tex: Texture2D = load(TYPE_SHEETS[traveller_type])
+	if sprite and tex:
+		sprite.texture = tex
+		sprite.hframes = 2
+		sprite.vframes = 3
+		sprite.frame = _row * 2
 	position = _cell_center(MapLayout.forest_gate())
 	_plan_arrival()
 
@@ -69,13 +70,12 @@ func _plan_arrival() -> void:
 
 func _process(delta: float) -> void:
 	# Frame animation (rotates between the type's pictures)
-	if _frames.size() > 1 and visible:
+	if sprite and visible:
 		_frame_timer += delta
 		if _frame_timer >= FRAME_TIME:
 			_frame_timer = 0.0
-			_frame_idx = (_frame_idx + 1) % _frames.size()
-			if sprite:
-				sprite.texture = _frames[_frame_idx]
+			_frame_idx = (_frame_idx + 1) % 2
+		sprite.frame = _row * 2 + _frame_idx
 
 	match leg:
 		Leg.ARRIVING:
@@ -117,8 +117,16 @@ func _walk(delta: float) -> bool:
 		_path.pop_front()
 	else:
 		position += dir.normalized() * step
-	if sprite and absf(dir.x) > 0.5:
-		sprite.flip_h = dir.x < 0
+	# face the way we're heading: toward the viewer, away, or sideways
+	if dir.length() > 0.5:
+		if absf(dir.y) > absf(dir.x):
+			_row = 0 if dir.y > 0 else 1
+			if sprite:
+				sprite.flip_h = false
+		else:
+			_row = 2
+			if sprite:
+				sprite.flip_h = dir.x < 0
 	return false
 
 func _world_to_cell(p: Vector2) -> Vector2i:
