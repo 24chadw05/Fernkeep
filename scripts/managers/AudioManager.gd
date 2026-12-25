@@ -68,6 +68,7 @@ func _ready() -> void:
 	BuildingManager.building_upgraded.connect(func(_b): play("upgrade"))
 	MapManager.grove_cleared.connect(func(_c): play("tree_fall", 0.12, 120))
 	EconomyManager.day_settled.connect(func(_r, _w, payout): if payout >= 1.0: play("coin"))
+	EconomyManager.earnings_collected.connect(func(_a): play("coin"))
 	ProgressionManager.level_up.connect(func(_l, _u): play("level_up"))
 	CitizenManager.arrival_queue_changed.connect(_on_arrival_queue_changed)
 	SignalBus.show_notification_timed.connect(func(_m, _d): play("error"))

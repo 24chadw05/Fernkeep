@@ -151,10 +151,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_on_cancel()
 
+# One answer per question: a double-click must not sell or buy twice.
 func _on_confirm_pressed() -> void:
+	if not visible:
+		return
+	var act := _on_confirm
+	_on_confirm = Callable()
 	_dismiss()
-	if _on_confirm.is_valid():
-		_on_confirm.call()
+	if act.is_valid():
+		act.call()
 
 func _on_cancel() -> void:
 	_dismiss()
@@ -167,6 +172,8 @@ func _dismiss() -> void:
 	var root := _root
 	_layer = null
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for b in root.find_children("*", "BaseButton", true, false):
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE   # dead while it fades
 	var tw := root.create_tween()
 	tw.tween_property(root, "modulate:a", 0.0, 0.10)
 	tw.tween_callback(layer.queue_free)

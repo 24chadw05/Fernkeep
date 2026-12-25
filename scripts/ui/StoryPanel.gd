@@ -48,6 +48,7 @@ func _ready() -> void:
 	col.add_child(_choices)
 	QuestManager.quest_started.connect(func(q): _add(q, "start"))
 	QuestManager.quest_completed.connect(func(q): _add(q, "complete"))
+	TimeManager.clock_set.connect(func(): _queue.clear())   # another town, other people
 	SignalBus.open_story.connect(func(id): _add(DataManager.get_quest(id), "complete"))
 
 func _add(q: Dictionary, part: String) -> void:
@@ -55,6 +56,9 @@ func _add(q: Dictionary, part: String) -> void:
 		return
 	if _now.get("quest", {}) == q and _now.get("part") == part:
 		return
+	for waiting in _queue:
+		if waiting["quest"] == q and waiting["part"] == part:
+			return
 	_queue.append({"quest": q, "part": part, "text": str(q["dialogue"][part])})
 
 func _process(delta: float) -> void:
@@ -69,7 +73,7 @@ func _busy() -> bool:
 	if SignalBus.build_mode_active or TutorialManager.active:
 		return true
 	for c in get_parent().get_children():
-		if c != self and c is Control and c.visible and (c.name in UIManager.EXCLUSIVE or c.name in ["BuildMenu", "TitleScreen", "WelcomeBackPanel"]):
+		if c != self and c is Control and c.visible and (c.name in UIManager.EXCLUSIVE or c.name in ["BuildMenu", "TitleScreen", "WelcomeBackPanel", "EscapeMenu", "SettingsPanel", "SaveSlotsPanel"]):
 			return true
 	return false
 

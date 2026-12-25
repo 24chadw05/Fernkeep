@@ -66,7 +66,9 @@ func get_board() -> Array:
 	return board
 
 func start(id: String, party: Array) -> bool:
-	if blocker() != "" or not (id in board):
+	# The board turns over each morning, but a notice already taken down to choose
+	# companions for still counts.
+	if blocker() != "" or posting(id).is_empty():
 		return false
 	var p := posting(id)
 	var pool: Array = []
@@ -156,12 +158,33 @@ func reset() -> void:
 	board_changed.emit()
 
 func to_dict() -> Dictionary:
-	return {"board": board.duplicate(), "completed": completed, "ready_in": ready_in, "tales": tales.duplicate()}
+	return {"board": board.duplicate(), "completed": completed, "ready_in": ready_in, "tales": tales.duplicate(), "run": _run_to_dict()}
+
+# An outing survives the app being closed: people by id, encounters by number.
+func _run_to_dict() -> Dictionary:
+	if run.is_empty():
+		return {}
+	var out := run.duplicate(true)
+	out["party"] = run["party"].map(func(npc): return npc.id)
+	out["steps"] = run["steps"].map(func(e): return data["encounters"].find(e))
+	return out
+
+func _run_from_dict(d: Dictionary) -> Dictionary:
+	if d.is_empty() or posting(str(d.get("posting", ""))).is_empty():
+		return {}
+	var all: Array = data.get("encounters", [])
+	var satchel := {}
+	for r in d.get("satchel", {}):
+		satchel[r] = int(d["satchel"][r])
+	return {"posting": str(d["posting"]), "hearts": int(d.get("hearts", HEARTS)), "gold": float(d.get("gold", 0.0)),
+		"satchel": satchel, "at": int(d.get("at", 0)),
+		"party": d.get("party", []).map(CitizenManager.get_citizen_by_id).filter(func(n): return n != null),
+		"steps": d.get("steps", []).map(func(i): return int(i)).filter(func(i): return i >= 0 and i < all.size()).map(func(i): return all[i])}
 
 func from_dict(d: Dictionary) -> void:
 	board = d.get("board", []).filter(func(id): return not posting(id).is_empty())
 	completed = int(d.get("completed", 0))
 	ready_in = int(d.get("ready_in", 0))
 	tales = d.get("tales", []).duplicate()
-	run = {}
+	run = _run_from_dict(d.get("run", {}))
 	board_changed.emit()

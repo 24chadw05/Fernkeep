@@ -15,7 +15,7 @@ const CASTS_PER_TRIP: int = 5
 const CATCH_TABLE: Array = [
 	{"id": "fish",           "weight": 50, "min_level": 1, "zone": 0.30, "speed": 2.2},
 	{"id": "river_fish",     "weight": 30, "min_level": 1, "zone": 0.22, "speed": 2.8},
-	{"id": "lake_trout",     "weight": 16, "min_level": 4, "zone": 0.20, "speed": 3.0, "fight": 2},
+	{"id": "lake_trout",     "weight": 16, "min_level": 3, "zone": 0.20, "speed": 3.0, "fight": 2},
 	{"id": "legendary_fish", "weight": 3,  "min_level": 8, "zone": 0.14, "speed": 3.5, "fight": 3},
 ]
 

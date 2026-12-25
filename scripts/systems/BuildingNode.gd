@@ -132,8 +132,9 @@ func _height() -> float:
 # Does this building's picture cover that world point?
 static var _masks: Dictionary = {}
 func covers(world_pos: Vector2) -> bool:
-	if _day == null:
-		return false
+	if _day == null:       # a planted tree: its crown, near enough
+		var d := (world_pos - global_position) / Vector2(62.0, 78.0) + Vector2(0, 1.35)
+		return d.length_squared() < 1.0
 	var p := Vector2i((world_pos - global_position + SpriteDB.anchor(key)).floor())
 	if not _masks.has(key):
 		var im := _day.texture.get_image()

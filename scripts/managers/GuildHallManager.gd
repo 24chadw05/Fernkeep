@@ -50,7 +50,8 @@ func _process(delta: float) -> void:
 	# (e.g. an old T1 board loaded from a save that's since reached T2/T3).
 	if board.size() != _expected_count():
 		roll_board()
-	time_left -= delta
+	# Hiring or promoting a Taskmaster hurries the board that's already up
+	time_left = minf(time_left, _refresh_interval()) - delta
 	if time_left <= 0.0:
 		roll_board()
 		SignalBus.show_notification.emit("The Guild Hall posted new quests!")
@@ -134,7 +135,7 @@ func _roll_quest(tier: int) -> Dictionary:
 		requests.append({"res": res_id, "qty": qty})
 		request_value += MarketManager.get_current_value(res_id) * qty
 
-	var rewards := _roll_rewards(request_value * REWARD_VALUE_MULT, rare_cap)
+	var rewards := _roll_rewards(request_value * REWARD_VALUE_MULT, rare_cap, requests.map(func(q): return q["res"]))
 
 	# Title names the headline (largest) request
 	var headline = requests[0]["res"] if not requests.is_empty() else "goods"
@@ -144,8 +145,9 @@ func _roll_quest(tier: int) -> Dictionary:
 	return {"id": _next_id, "title": title, "requests": requests, "rewards": rewards, "claimed": false}
 
 # Fill `target_value` gold worth of reward, part gold and part materials, with
-# no more rare items than the guild tier allows a request to contain.
-func _roll_rewards(target_value: float, rare_cap: int) -> Array:
+# no more rare items than the guild tier allows a request to contain. Never pays
+# in what it asked for, and makes up any remainder in gold.
+func _roll_rewards(target_value: float, rare_cap: int, asked: Array = []) -> Array:
 	var rewards: Array = []
 	var remaining = target_value
 
@@ -159,7 +161,7 @@ func _roll_rewards(target_value: float, rare_cap: int) -> Array:
 	goods.shuffle()
 	var rare_used := 0
 	for res_id in goods:
-		if remaining < MarketManager.get_current_value(res_id):
+		if res_id in asked or remaining < MarketManager.get_current_value(res_id):
 			continue
 		var unit = MarketManager.get_current_value(res_id)
 		if unit <= 0.0:
@@ -178,6 +180,11 @@ func _roll_rewards(target_value: float, rare_cap: int) -> Array:
 		if remaining < 1.0 or rewards.size() >= 4:
 			break
 
+	if remaining >= 1.0:
+		if not rewards.is_empty() and rewards[0]["res"] == "gold":
+			rewards[0]["qty"] += int(remaining)
+		else:
+			rewards.push_front({"res": "gold", "qty": int(remaining)})
 	# Guarantee at least something
 	if rewards.is_empty():
 		rewards.append({"res": "gold", "qty": maxi(1, int(target_value))})
@@ -222,6 +229,7 @@ func claim(index: int) -> String:
 	var tm = get_taskmaster()
 	if tm != null:
 		var cut = reward_value * get_cut()
+		cut = minf(cut, EconomyManager.gold)   # they can't take what isn't there
 		if cut >= 1.0:
 			EconomyManager.spend_gold(cut, "Taskmaster's cut")
 			tm.savings += cut  # the cut is the Taskmaster's living

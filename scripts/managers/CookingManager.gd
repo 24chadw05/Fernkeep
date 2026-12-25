@@ -98,6 +98,7 @@ func begin_cooking(req_id: int) -> bool:
 		return false
 	var dish = DataManager.get_dish(req.dish_id)
 	ResourceManager.spend_cost(dish.get("ingredients", {}), "Cooked for " + req.npc_name)
+	req["cooking"] = true   # they'll wait for a dish already on the stove
 	return true
 
 # stars: 0 (ruined) .. 3 (perfect). Returns a summary for the Kitchen to show.
@@ -105,6 +106,7 @@ func finish_cooking(req_id: int, stars: int) -> Dictionary:
 	var req = get_request(req_id)
 	if req.is_empty():
 		return {}
+	req.erase("cooking")
 	var dish = DataManager.get_dish(req.dish_id)
 	var dish_name = str(dish.get("name", req.dish_id))
 	var result := {"stars": stars, "dish": dish_name, "reputation": 0.0,
@@ -112,6 +114,10 @@ func finish_cooking(req_id: int, stars: int) -> Dictionary:
 	emit_signal("dish_cooked", req.dish_id, stars)
 	if stars <= 0:
 		# The request stands — they're still hungry; the ingredients are gone.
+		# Unless its last day ran out while the pot was on.
+		if int(req.days_left) <= 0:
+			requests.erase(req)
+			emit_signal("requests_changed")
 		return result
 
 	var buff: Dictionary = dish.get("buff", {})
@@ -157,6 +163,9 @@ func _on_new_day(_day: int, _season: String, _year: int) -> void:
 	var changed := false
 	for r in requests.duplicate():
 		r.days_left = int(r.days_left) - 1
+		if r.get("cooking", false):
+			changed = true
+			continue
 		if int(r.days_left) <= 0 or CitizenManager.get_citizen_by_id(r.npc_id) == null:
 			requests.erase(r)
 		changed = true
@@ -247,7 +256,8 @@ func from_dict(data: Dictionary) -> void:
 	for r in data.get("requests", []):
 		if r is Dictionary and r.has("dish_id") and not DataManager.get_dish(str(r.dish_id)).is_empty():
 			r.id = int(r.get("id", 0))
-			r.days_left = int(r.get("days_left", 1))
+			r.days_left = maxi(int(r.get("days_left", 1)), 1)
+			r.erase("cooking")
 			requests.append(r)
 	perfect_counts = data.get("perfect_counts", {}).duplicate()
 	mastered.clear()

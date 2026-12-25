@@ -33,6 +33,7 @@ signal gold_changed(new_amount: float)
 signal insufficient_funds(amount_needed: float)
 signal daily_summary(income: float, expenses: float, net: float)
 signal pending_revenue_changed(pending: float)
+signal earnings_collected(amount: float)   # the time-away purse, just for show
 signal day_settled(revenue: float, wages: float, payout: float)
 
 # Returns the gold banked (always the full amount now the cap is gone) so

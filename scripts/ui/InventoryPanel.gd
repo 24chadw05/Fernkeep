@@ -19,7 +19,7 @@ var _summary: HBoxContainer
 func _ready() -> void:
 	make_window("Town Stores", Vector2(1220, 860), "gold", "chest")
 	SignalBus.open_inventory_panel.connect(open_panel)
-	ResourceManager.resource_changed.connect(refresh_if_open)
+	ResourceManager.resource_changed.connect(func(_r, _a): _stale = true)
 	var entries: Array = []
 	for k in KINDS:
 		entries.append({"id": k, "label": KINDS[k]})
@@ -39,6 +39,13 @@ func _ready() -> void:
 	_info = UIKit.card("Well")
 	_info.custom_minimum_size = Vector2(350, 0)
 	row.add_child(_info)
+
+# Goods trickle in all the time; never redraw under a finger that's pressing.
+var _stale := false
+func _process(_delta: float) -> void:
+	if _stale and visible and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_stale = false
+		refresh_if_open()
 
 func _in_kind(res_id: String) -> bool:
 	match _kind:

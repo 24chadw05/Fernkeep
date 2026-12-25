@@ -24,6 +24,7 @@ var is_special_skill: bool = false
 var assigned_job: String = ""
 var job_building_id: String = ""
 var daily_wage: float = 0.0
+var wage_pressure: float = 0.0    # part of daily_wage added by a housing shortage
 var base_daily_wage: float = 0.0  # wage when first hired — raises are capped at +15% of this
 
 # Personal life
@@ -52,6 +53,27 @@ const TREAT_BONUS: float = 8.0
 var is_employed: bool = false
 var days_in_town: int = 0
 
+func flaw(key: String) -> float:
+	return float(DataManager.get_bad_skill(bad_skill).get("effects", {}).get(key, 0.0)) if bad_skill != "" else 0.0
+
+# What their own flaw, and a loud housemate, take off their happiness.
+const HOMESICK_DAYS: int = 14
+func flaw_penalty() -> float:
+	var p := 0.0
+	if days_in_town < HOMESICK_DAYS:
+		p += flaw("homesick_penalty")
+	if assigned_job == "magic_tower":
+		p += flaw("magic_tower_penalty")
+	var house := BuildingManager.get_building_by_id(house_building_id) if house_building_id != "" else null
+	if house:
+		var worst := 0.0
+		for other_id in house.assigned_residents:
+			var other = CitizenManager.get_citizen_by_id(other_id) if other_id != id else null
+			if other:
+				worst = maxf(worst, other.flaw("housemate_penalty"))
+		p += worst
+	return p
+
 func calculate_happiness() -> float:
 	var base = 35.0
 	base += job_fit_bonus
@@ -68,13 +90,14 @@ func calculate_happiness() -> float:
 	base += room_bonus
 	base += beauty_bonus
 	base -= needs_penalty
+	base -= flaw_penalty()
 	if treat_days > 0:
 		base += TREAT_BONUS
 	# Trudging across the grass to work and back wears people down; a road
 	# between home and work fixes it (see NPCMovement).
 	if offroad_commute and is_employed and house_building_id != "":
 		base -= OFFROAD_PENALTY
-	happiness = clamp(base, 0.0, 100.0)
+	happiness = clamp(base, 0.0, 100.0 - flaw("happiness_cap_penalty"))
 	return happiness
 
 # Call this whenever daily_wage changes (assign, raise, daily pressure).
@@ -119,6 +142,7 @@ func to_dict() -> Dictionary:
 		"job_building_id": job_building_id,
 		"daily_wage": daily_wage,
 		"base_daily_wage": base_daily_wage,
+		"wage_pressure": wage_pressure,
 		"job_fit_bonus": job_fit_bonus,
 		"pay_happiness": pay_happiness,
 		"happiness": happiness,
@@ -155,6 +179,7 @@ func from_dict(data: Dictionary):
 	job_building_id = data.get("job_building_id", "")
 	daily_wage = data.get("daily_wage", 0.0)
 	base_daily_wage = data.get("base_daily_wage", daily_wage)
+	wage_pressure = float(data.get("wage_pressure", 0.0))
 	job_fit_bonus = data.get("job_fit_bonus", 0.0)
 	pay_happiness = data.get("pay_happiness", 0.0)
 	happiness = data.get("happiness", 100.0)

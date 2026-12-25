@@ -101,6 +101,11 @@ func next_customer() -> Dictionary:
 # Name a price for the whole lot. Returns "sold", "counter" or "left"; the
 # customer dictionary is updated in place (offer, patience, line).
 func ask(c: Dictionary, price: float) -> String:
+	# The day goes on behind the stall: a tavern may have cooked what they wanted.
+	if not ResourceManager.can_afford(c["resource"], float(c["quantity"])):
+		c["short"] = true
+		c["line"] = "None left? Never mind, then."
+		return "left"
 	if price <= float(c["offer"]) or price <= float(c["limit"]):
 		_sell(c, price)
 		return "sold"

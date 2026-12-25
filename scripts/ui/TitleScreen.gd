@@ -71,6 +71,7 @@ func _ready() -> void:
 	add_child(_saves)
 	_saves.choose_only = true
 	_saves.slot_chosen.connect(_on_slot)
+	_saves.slots_changed.connect(_build_menu)   # no Continue for a town just deleted
 	_settings = SETTINGS.instantiate()
 	add_child(_settings)
 	for p in [_saves, _settings]:

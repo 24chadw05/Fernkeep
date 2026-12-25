@@ -16,6 +16,7 @@ func _ready() -> void:
 	CitizenManager.citizen_arrived.connect(refresh_if_open)
 	CitizenManager.citizen_assigned.connect(refresh_if_open)
 	CitizenManager.housing_updated.connect(refresh_if_open)
+	TimeManager.new_day.connect(func(_d, _s, _y): refresh_if_open(), CONNECT_DEFERRED)
 	var row := UIKit.hbox(20)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	win.body.add_child(row)

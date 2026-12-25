@@ -75,7 +75,7 @@ func place_building(building_id: String, grid_origin: Vector2i, sprite_path: Str
 
 	placed_buildings.append(building)
 	emit_signal("building_placed", building)
-	ProgressionManager.reward_xp("building_placed")
+	ProgressionManager.reward_xp("decor_placed" if data.get("category", "") == "decor" else "building_placed")
 
 	print("[BuildingManager] Placed %s at %s" % [building_id, grid_origin])
 	return building
@@ -100,7 +100,7 @@ func upgrade_building(instance_id: String) -> bool:
 		return false
 
 	var level_data = DataManager.get_building_level_data(b.building_id, next_tier, next_level)
-	var cost = float(level_data.get("gold_cost", 0)) * QuestManager.get_cost_multiplier()
+	var cost = b.get_upgrade_cost()   # the price every panel shows
 	var upgrade_resource_cost: Dictionary = level_data.get("resource_cost", {})
 	EconomyManager.spend_gold(cost, "Upgrade " + b.get_display_name())
 	ResourceManager.spend_cost(upgrade_resource_cost, "Upgrade " + b.get_display_name())
@@ -111,6 +111,23 @@ func upgrade_building(instance_id: String) -> bool:
 	ProgressionManager.reward_xp("building_upgraded")
 	print("[BuildingManager] Upgraded %s to T%dL%d" % [b.building_id, b.tier, b.level])
 	return true
+
+# Why this can't be built right now, in words for the player. "" means it can.
+func get_build_blocker(building_id: String) -> String:
+	var data := DataManager.get_building(building_id)
+	if building_id != "town_hall" and data.get("category", "") != "decor" and get_non_town_hall_count() >= get_building_slot_limit():
+		return "Every building plot is taken (%d of %d). Upgrade the Town Hall for more." % [get_non_town_hall_count(), get_building_slot_limit()]
+	var level_data: Dictionary = DataManager.get_building_level_data(building_id, 1, 1)
+	var missing: Array = []
+	var gold := float(level_data.get("gold_cost", 0)) * QuestManager.get_cost_multiplier()
+	if not EconomyManager.can_afford(gold):
+		missing.append("%d gold" % ceili(gold - EconomyManager.gold))
+	var res: Dictionary = level_data.get("resource_cost", {})
+	for r in res:
+		var short := ceili(float(res[r]) - ResourceManager.get_amount(r))
+		if short > 0:
+			missing.append("%d %s" % [short, ResourceManager.get_item_label(r)])
+	return "" if missing.is_empty() else "You still need %s." % " and ".join(PackedStringArray(missing))
 
 # Why an upgrade can't happen right now — "" means it's allowed. Also gates
 # tier jumps behind the tier's unlock_condition (player/town-hall level).
@@ -133,7 +150,7 @@ func get_upgrade_blocker(b: PlacedBuilding) -> String:
 		if not ProgressionManager.check_unlock_condition(tier_cond, b.building_id):
 			return _unlock_requirement_text(tier_cond)
 
-	var cost = float(level_data.get("gold_cost", 0)) * QuestManager.get_cost_multiplier()
+	var cost = b.get_upgrade_cost()   # the price every panel shows
 	if not EconomyManager.can_afford(cost):
 		return "Not enough gold (need %.0f)." % cost
 
@@ -220,7 +237,7 @@ func get_productivity(b: PlacedBuilding) -> float:
 	for npc_id in b.assigned_staff:
 		var npc = CitizenManager.get_citizen_by_id(npc_id)
 		if npc:
-			output += 0.5 + npc.happiness / 100.0
+			output += (0.5 + npc.happiness / 100.0) * (1.0 - npc.flaw("efficiency_penalty"))
 	# food/potion "staff productivity" buffs make every worker pull harder
 	return (0.4 + 0.8 * (output / slots)) * RecipeManager.get_productivity_multiplier()
 
@@ -233,6 +250,8 @@ func get_live_income_per_minute(b: PlacedBuilding) -> float:
 	var income = b.get_income_per_minute() * get_productivity(b) * InteriorManager.income_multiplier(b)
 	if b.building_id == "tavern":
 		income *= RecipeManager.get_tavern_income_multiplier()
+	elif b.building_id == "magic_tower":
+		income *= 1.0 + CitizenManager.trait_effect("magic_tower_income_bonus")
 	return income
 
 func collect_income_tick(tick_duration_seconds: float) -> void:

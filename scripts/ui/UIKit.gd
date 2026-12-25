@@ -187,9 +187,9 @@ static func clean(text: String) -> String:
 
 static func num(v: float) -> String:
 	var a := absf(v)
-	if a >= 1000000.0:
+	if a >= 999500.0:        # these limits are where the next size down would round up
 		return "%.1fM" % (v / 1000000.0)
-	if a >= 100000.0:
+	if a >= 99950.0:
 		return "%.0fk" % (v / 1000.0)
 	if a >= 10000.0:
 		return "%.1fk" % (v / 1000.0)

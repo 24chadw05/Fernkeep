@@ -54,6 +54,7 @@ func _on_sprite_chosen(sprite_path: String) -> void:
 	sprite_selected.emit(_building_id, sprite_path)
 	_slide_out()
 
+var _slide: Tween
 func _slide_in() -> void:
 	visible = true
 	_box.reset_size()
@@ -64,12 +65,18 @@ func _slide_in() -> void:
 	var bottom: float = menu.covered_height() if menu and menu.has_method("covered_height") else 390.0
 	position = Vector2(HIDDEN_X, vp.y - bottom - _box.size.y - 8.0)
 	UIKit.stagger(_row, 0.04)
-	var tween = create_tween()
+	if _slide:
+		_slide.kill()      # or the last goodbye would hide it again
+	_slide = create_tween()
+	var tween := _slide
 	tween.tween_property(self, "position:x", ins.x + 14.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 func _slide_out() -> void:
 	if not visible:
 		return
-	var tween = create_tween()
+	if _slide:
+		_slide.kill()
+	_slide = create_tween()
+	var tween := _slide
 	tween.tween_property(self, "position:x", HIDDEN_X, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_callback(func(): visible = false)

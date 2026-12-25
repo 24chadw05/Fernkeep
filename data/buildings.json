@@ -157,7 +157,7 @@
 							"resource_cost": {
 								"stone": 200,
 								"enchanted_ore": 35,
-								"rare_ingredient": 5
+								"rare_ingredients": 5
 							},
 							"income_per_minute": 0,
 							"citizen_cap": 50,
@@ -170,7 +170,7 @@
 							"resource_cost": {
 								"stone": 300,
 								"enchanted_ore": 60,
-								"rare_ingredient": 15
+								"rare_ingredients": 15
 							},
 							"income_per_minute": 0,
 							"citizen_cap": 65,
@@ -329,7 +329,7 @@
 								"stone": 160,
 								"wood": 80,
 								"enchanted_ore": 20,
-								"rare_ingredient": 3
+								"rare_ingredients": 3
 							},
 							"income_per_minute": 32.0,
 							"citizen_cap": 8,
@@ -505,7 +505,7 @@
 							"resource_cost": {
 								"stone": 80,
 								"wood": 60,
-								"rare_ingredient": 5
+								"rare_ingredients": 5
 							},
 							"income_per_minute": 50.0,
 							"staff_slots": 6,
@@ -518,7 +518,7 @@
 							"resource_cost": {
 								"stone": 110,
 								"wood": 80,
-								"rare_ingredient": 10
+								"rare_ingredients": 10
 							},
 							"income_per_minute": 65.0,
 							"staff_slots": 7,
@@ -531,7 +531,7 @@
 							"resource_cost": {
 								"stone": 150,
 								"wood": 100,
-								"rare_ingredient": 20,
+								"rare_ingredients": 20,
 								"enchanted_ore": 10
 							},
 							"income_per_minute": 85.0,
@@ -963,7 +963,7 @@
 							"resource_cost": {
 								"stone": 70,
 								"enchanted_ore": 20,
-								"rare_ingredient": 5
+								"rare_ingredients": 5
 							},
 							"income_per_minute": 14.0,
 							"staff_slots": 2,
@@ -976,7 +976,7 @@
 							"resource_cost": {
 								"stone": 90,
 								"enchanted_ore": 30,
-								"rare_ingredient": 8
+								"rare_ingredients": 8
 							},
 							"income_per_minute": 20.0,
 							"staff_slots": 3,
@@ -989,7 +989,7 @@
 							"resource_cost": {
 								"stone": 120,
 								"enchanted_ore": 45,
-								"rare_ingredient": 15
+								"rare_ingredients": 15
 							},
 							"income_per_minute": 28.0,
 							"staff_slots": 3,
@@ -1012,7 +1012,7 @@
 							"resource_cost": {
 								"stone": 180,
 								"enchanted_ore": 70,
-								"rare_ingredient": 25
+								"rare_ingredients": 25
 							},
 							"income_per_minute": 40.0,
 							"staff_slots": 4,
@@ -1025,7 +1025,7 @@
 							"resource_cost": {
 								"stone": 240,
 								"enchanted_ore": 100,
-								"rare_ingredient": 40
+								"rare_ingredients": 40
 							},
 							"income_per_minute": 55.0,
 							"staff_slots": 5,
@@ -1038,7 +1038,7 @@
 							"resource_cost": {
 								"stone": 320,
 								"enchanted_ore": 150,
-								"rare_ingredient": 60
+								"rare_ingredients": 60
 							},
 							"income_per_minute": 75.0,
 							"staff_slots": 5,
@@ -1136,7 +1136,7 @@
 								"basic_fruit",
 								"herbs"
 							],
-							"reward": "Herbs added. Higher yield across all crops.",
+							"reward": "Fruit added. Higher yield across all crops.",
 							"resource_production": {
 								"grain": 1.4,
 								"vegetables": 1.0,
@@ -1159,7 +1159,7 @@
 								"herbs",
 								"seasonal_crops"
 							],
-							"reward": "Seasonal crops added. Storage silo unlocked.",
+							"reward": "Herbs added. Higher yield across all crops.",
 							"resource_production": {
 								"grain": 1.8,
 								"vegetables": 1.4,
@@ -1193,7 +1193,7 @@
 								"better_fruit",
 								"seasonal_crops"
 							],
-							"reward": "Better fruit varieties. Herb garden expanded.",
+							"reward": "Seasonal crops added. Herb garden expanded.",
 							"resource_production": {
 								"grain": 2.4,
 								"vegetables": 1.8,
@@ -1219,7 +1219,7 @@
 								"seasonal_crops",
 								"rare_herbs"
 							],
-							"reward": "Rare herbs appear. Seasonal yield doubled.",
+							"reward": "Rare herbs appear. Higher yield across all crops.",
 							"resource_production": {
 								"grain": 3.0,
 								"vegetables": 2.2,
@@ -1247,7 +1247,7 @@
 								"rare_herbs",
 								"premium_fruit"
 							],
-							"reward": "Premium fruits available. Enchanted garden seeded next tier.",
+							"reward": "Premium fruit added. Higher yield across all crops.",
 							"resource_production": {
 								"grain": 3.6,
 								"vegetables": 2.6,
@@ -1283,7 +1283,7 @@
 								"enchanted_crops",
 								"rare_ingredients"
 							],
-							"reward": "Enchanted garden. Rare cooking and potion ingredients.",
+							"reward": "The enchanted garden: enchanted crops and rare ingredients.",
 							"resource_production": {
 								"grain": 4.5,
 								"vegetables": 3.2,
@@ -1292,7 +1292,7 @@
 								"seasonal_crops": 0.8,
 								"rare_herbs": 0.6,
 								"premium_fruit": 0.5,
-								"rare_ingredients": 0.15
+								"rare_ingredients": 0.15, "enchanted_crops": 0.2
 							}
 						},
 						{
@@ -1311,7 +1311,7 @@
 								"rare_ingredients",
 								"legendary_herbs"
 							],
-							"reward": "Legendary herbs. Unlocks rare seasonal recipes in magic tower.",
+							"reward": "Legendary herbs added. Higher yield across all crops.",
 							"resource_production": {
 								"grain": 5.5,
 								"vegetables": 4.0,
@@ -1321,7 +1321,7 @@
 								"rare_herbs": 0.8,
 								"premium_fruit": 0.7,
 								"rare_ingredients": 0.25,
-								"legendary_herbs": 0.1
+								"legendary_herbs": 0.1, "enchanted_crops": 0.3
 							}
 						},
 						{
@@ -1341,7 +1341,7 @@
 								"legendary_herbs",
 								"enchanted_fruit"
 							],
-							"reward": "Peak magical agriculture. Maximum ingredient variety.",
+							"reward": "Enchanted fruit added. The best harvests in the land.",
 							"resource_production": {
 								"grain": 7.0,
 								"vegetables": 5.0,
@@ -1351,7 +1351,7 @@
 								"rare_herbs": 1.0,
 								"premium_fruit": 1.0,
 								"rare_ingredients": 0.4,
-								"legendary_herbs": 0.2
+								"legendary_herbs": 0.2, "enchanted_crops": 0.4, "enchanted_fruit": 0.2
 							}
 						}
 					]
@@ -1703,7 +1703,7 @@
 							"resource_cost": {
 								"stone": 120,
 								"enchanted_ore": 70,
-								"rare_ingredient": 10
+								"rare_ingredients": 10
 							},
 							"income_per_minute": 65.0,
 							"staff_slots": 3,
@@ -1719,7 +1719,7 @@
 							"resource_cost": {
 								"stone": 160,
 								"enchanted_ore": 100,
-								"rare_ingredient": 20
+								"rare_ingredients": 20
 							},
 							"income_per_minute": 90.0,
 							"staff_slots": 4,
@@ -1736,7 +1736,7 @@
 							"resource_cost": {
 								"stone": 220,
 								"enchanted_ore": 150,
-								"rare_ingredient": 40
+								"rare_ingredients": 40
 							},
 							"income_per_minute": 120.0,
 							"staff_slots": 4,

@@ -26,7 +26,12 @@ const MERCHANT_NO_ROAD_REPUTATION: float = 5.0
 const COMPLAINT_COOLDOWN_MS: int = 180000   # at most one grumble per 3 minutes
 
 var _astar: AStarGrid2D
-var _dirty: bool = true            # buildings changed; solids need recomputing
+var version: int = 0               # goes up whenever a building or bridge changes, so walkers can look again
+var _dirty: bool = true:           # buildings changed; solids need recomputing
+	set(v):
+		_dirty = v
+		if v:
+			version += 1
 var wear: Dictionary = {}          # Vector2i → float
 var _decay_acc: float = 0.0
 var _last_visitor_complaint: int = -1000000
@@ -96,6 +101,36 @@ func find_path(a: Vector2i, b: Vector2i) -> Array:
 	if _astar.is_point_solid(a) or _astar.is_point_solid(b):
 		return []
 	return Array(_astar.get_id_path(a, b))
+
+func footprint(b: PlacedBuilding) -> Array:
+	var out: Array = []
+	var s := b.get_size()
+	for y in s.y:
+		for x in s.x:
+			out.append(b.grid_origin + Vector2i(x, y))
+	return out
+
+# Can someone stand here?
+func is_open(c: Vector2i) -> bool:
+	_ensure_solids()
+	return _astar.is_in_boundsv(c) and not _astar.is_point_solid(c)
+
+# This cell, or the closest one to it that someone can stand on.
+func nearest_open(c: Vector2i) -> Vector2i:
+	if is_open(c):
+		return c
+	for r in range(1, 14):
+		var best := c
+		var best_d := INF
+		for x in range(-r, r + 1):
+			for y in ([-r, r] if absi(x) < r else range(-r, r + 1)):
+				var d := Vector2(x, y).length_squared()
+				if d < best_d and is_open(c + Vector2i(x, y)):
+					best = c + Vector2i(x, y)
+					best_d = d
+		if best != c:
+			return best
+	return c
 
 # The cell someone steps onto to enter a building: a free cell touching its
 # footprint, preferring one on a road, then the middle of the front (south) side.

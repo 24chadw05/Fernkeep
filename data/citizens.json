@@ -409,11 +409,9 @@
       "label": "Architect",
       "rarity": "rare",
       "passive_effect": "city_wide",
-      "description": "Unlocks cheaper, faster, and more varied building options city-wide. Just living here is enough.",
+      "description": "Everything costs 10% less to build and upgrade while they live here.",
       "effects": {
-        "building_cost_reduction": 0.1,
-        "build_speed_bonus": 0.2,
-        "unlocks_building_variants": true
+        "building_cost_reduction": 0.1
       }
     },
     "blacksmith": {
@@ -421,10 +419,10 @@
       "label": "Blacksmith",
       "rarity": "rare",
       "passive_effect": "building_unlock",
-      "description": "Their presence unlocks the Blacksmith building. City-wide tool efficiency improves.",
+      "description": "Unlocks the Blacksmith. Better tools make every worker in town 10% more productive.",
       "effects": {
         "unlocks_building": "blacksmith",
-        "tool_efficiency_bonus": 0.1
+        "productivity_bonus": 0.1
       }
     },
     "enchanter": {
@@ -432,7 +430,7 @@
       "label": "Enchanter",
       "rarity": "rare",
       "passive_effect": "city_wide",
-      "description": "Passively enhances magic tower output. Potion effects last longer city-wide.",
+      "description": "The Magic Tower earns 15% more, and potions last 25% longer.",
       "effects": {
         "magic_tower_income_bonus": 0.15,
         "potion_duration_bonus": 0.25
@@ -443,10 +441,9 @@
       "label": "Healer",
       "rarity": "rare",
       "passive_effect": "city_wide",
-      "description": "Citizens in this city recover happiness faster. Illness events reduced.",
+      "description": "A healer close by puts everyone at ease: +4 happiness across the town.",
       "effects": {
-        "happiness_recovery_rate": 0.2,
-        "illness_event_reduction": 0.5
+        "city_happiness_bonus": 4.0
       }
     },
     "bard": {
@@ -454,7 +451,7 @@
       "label": "Bard",
       "rarity": "rare",
       "passive_effect": "city_wide",
-      "description": "Their music raises city happiness passively. Reputation gain slightly increased.",
+      "description": "Their music brings +5 happiness across the town and 10% more reputation.",
       "effects": {
         "city_happiness_bonus": 5.0,
         "reputation_gain_bonus": 0.1
@@ -465,10 +462,10 @@
       "label": "Explorer",
       "rarity": "rare",
       "passive_effect": "player",
-      "description": "Unlocks new foraging areas and fishing spots on the overworld map sooner.",
+      "description": "Knows the wild places: 10% more rare finds when foraging, and an easier catch when fishing.",
       "effects": {
-        "unlock_speed_bonus": 0.3,
-        "rare_find_chance_bonus": 0.1
+        "rare_find_chance_bonus": 0.1,
+        "fishing_zone_bonus": 0.15
       }
     },
     "master_cook": {
@@ -476,10 +473,9 @@
       "label": "Master Cook",
       "rarity": "legendary",
       "passive_effect": "city_wide",
-      "description": "Their presence alone raises all tavern income by 20% and unlocks secret recipes.",
+      "description": "Every tavern in town takes 20% more while they live here.",
       "effects": {
-        "tavern_income_bonus": 0.2,
-        "unlocks_secret_recipes": true
+        "tavern_income_bonus": 0.2
       }
     },
     "noble": {
@@ -487,10 +483,10 @@
       "label": "Noble",
       "rarity": "legendary",
       "passive_effect": "city_wide",
-      "description": "A noble taking residence dramatically boosts city reputation and attracts wealthy arrivals.",
+      "description": "Brings 20 reputation when they settle, and wealthier people follow.",
       "effects": {
-        "reputation_bonus": 20.0,
-        "wealthy_arrival_chance_bonus": 0.25
+        "reputation_on_arrival": 20.0,
+        "arrival_quality_bonus": 1
       }
     }
   },
@@ -498,7 +494,7 @@
     "clumsy": {
       "id": "clumsy",
       "label": "Clumsy",
-      "description": "Prone to minor accidents. Slight efficiency penalty when assigned to any building.",
+      "description": "Always dropping something. Gets 5% less done at work.",
       "effects": {
         "efficiency_penalty": 0.05
       }
@@ -506,15 +502,15 @@
     "loud": {
       "id": "loud",
       "label": "Loud",
-      "description": "Disrupts neighbours. Small happiness penalty to adjacent citizens.",
+      "description": "Anyone sharing a house with them is 3 points less happy.",
       "effects": {
-        "adjacent_happiness_penalty": 3.0
+        "housemate_penalty": 3.0
       }
     },
     "lazy": {
       "id": "lazy",
       "label": "Lazy",
-      "description": "Works at reduced speed. Efficiency penalty when assigned as staff.",
+      "description": "Takes their time. Gets 10% less done at work.",
       "effects": {
         "efficiency_penalty": 0.1
       }
@@ -522,15 +518,15 @@
     "wasteful": {
       "id": "wasteful",
       "label": "Wasteful",
-      "description": "Uses more resources than necessary. Slight material cost increase.",
+      "description": "Uses twice what the job needs. Gets 8% less done at work.",
       "effects": {
-        "resource_cost_increase": 0.08
+        "efficiency_penalty": 0.08
       }
     },
     "grumpy": {
       "id": "grumpy",
       "label": "Grumpy",
-      "description": "Has a naturally low happiness ceiling. Harder to keep satisfied.",
+      "description": "Never happier than 85, whatever you do.",
       "effects": {
         "happiness_cap_penalty": 15.0
       }
@@ -538,25 +534,25 @@
     "gossipy": {
       "id": "gossipy",
       "label": "Gossipy",
-      "description": "Spreads rumours. Occasional small city happiness dip event.",
+      "description": "Their rumours cost the town 1 happiness.",
       "effects": {
-        "occasional_happiness_event": -3.0
+        "city_happiness_bonus": -1.0
       }
     },
     "superstitious": {
       "id": "superstitious",
       "label": "Superstitious",
-      "description": "Refuses to work near the magic tower. Happiness penalty if assigned nearby.",
+      "description": "Afraid of magic: 10 points less happy working at the Magic Tower.",
       "effects": {
-        "magic_tower_proximity_penalty": 10.0
+        "magic_tower_penalty": 10.0
       }
     },
     "homesick": {
       "id": "homesick",
       "label": "Homesick",
-      "description": "Happiness decays slightly faster unless city has high overall happiness.",
+      "description": "Misses their old home: 5 points less happy for their first 14 days.",
       "effects": {
-        "happiness_decay_rate": 0.05
+        "homesick_penalty": 5.0
       }
     },
     "picky_eater": {
@@ -570,9 +566,9 @@
     "night_owl": {
       "id": "night_owl",
       "label": "Night Owl",
-      "description": "Less effective in morning shifts. Slight daytime efficiency penalty.",
+      "description": "Yawns all morning. Gets 7% less done at work.",
       "effects": {
-        "daytime_efficiency_penalty": 0.07
+        "efficiency_penalty": 0.07
       }
     }
   },

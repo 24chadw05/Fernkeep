@@ -42,7 +42,7 @@ func _refresh() -> void:
 
 	# Where the money comes from, as one bar
 	list.add_child(UIKit.section("Where a day's gold comes from", "+%s a day" % UIKit.num(p.income)))
-	list.add_child(_split([["Business", p.revenue, "gold"], ["Rent and tax", p.rent, "green"], ["Town income", p.baseline, "blue"], ["Groceries", p.groceries, "violet"]], p.income))
+	list.add_child(_split([["Business", p.revenue, "gold"], ["Homes", p.rent, "green"], ["Town income", p.baseline, "blue"], ["Groceries", p.groceries, "violet"]], p.income))
 
 	list.add_child(UIKit.section("Businesses", "wages %s a day" % UIKit.signed(-p.wages)))
 	if p.businesses.is_empty():

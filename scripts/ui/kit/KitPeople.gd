@@ -66,6 +66,7 @@ static func mood_parts(npc: NPC) -> Array:
 	if npc.amenity_bonus != 0.0: p.append(["Town amenities", npc.amenity_bonus])
 	if npc.comfort_bonus != 0.0: p.append(["Savings and hobby", npc.comfort_bonus])
 	if npc.needs_penalty != 0.0: p.append(["Went without yesterday", -npc.needs_penalty])
+	if npc.flaw_penalty() != 0.0: p.append(["Temperament and housemates", -npc.flaw_penalty()])
 	if npc.treat_days > 0: p.append(["Enjoyed a home-cooked meal", NPC.TREAT_BONUS])
 	if npc.offroad_commute and npc.is_employed and npc.house_building_id != "":
 		p.append(["Walks to work across the grass", -NPC.OFFROAD_PENALTY])
@@ -82,7 +83,11 @@ static func ledger(npc: NPC, into: VBoxContainer) -> void:
 	if wage > 0.0:
 		into.add_child(UIKit.stat_row("Wage", "+" + UIKit.amount(wage), UIKit.GREEN))
 	else:
-		into.add_child(UIKit.stat_row("Wage (your purse was empty)" if npc.is_employed else "Wage (out of work)", "0", UIKit.RED if npc.is_employed else UIKit.MUTED))
+		var why := "out of work"
+		if npc.assigned_job == "guild_hall": why = "lives off a cut of each deal"
+		elif l.get("employed", npc.is_employed): why = "your purse was empty"
+		elif npc.is_employed: why = "hadn't started yet"
+		into.add_child(UIKit.stat_row("Wage (%s)" % why, "0", UIKit.RED if why == "your purse was empty" else UIKit.MUTED))
 	var spent := 0.0
 	var lines: Array = []
 	if npc.house_building_id != "":
@@ -114,7 +119,10 @@ static func job_row(npc: NPC, b: PlacedBuilding, on_assign: Callable) -> PanelCo
 	var pay := maxf(npc.daily_wage, CitizenManager.get_fair_wage_at(npc, b) * CitizenManager.HIRE_WAGE_FRACTION)
 	var chips := UIKit.flow(8, 6)
 	chips.add_child(fit_chip(fit(npc, b)))
-	chips.add_child(UIKit.chip("wage", "%s a day" % UIKit.amount(pay), "gold", "The wage they would ask here"))
+	if b.building_id == "guild_hall":
+		chips.add_child(UIKit.chip("wage", "A cut of each deal", "gold", "The Taskmaster draws no wage"))
+	else:
+		chips.add_child(UIKit.chip("wage", "%s a day" % UIKit.amount(pay), "gold", "The wage they would ask here"))
 	chips.add_child(UIKit.chip("people", "%d/%d" % [b.assigned_staff.size(), b.get_staff_slots()], "plain", "Workers"))
 	col.add_child(chips)
 	row.add_child(col)

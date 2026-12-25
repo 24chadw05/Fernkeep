@@ -7,6 +7,7 @@ extends Node
 # routes also trickle in free goods daily.
 
 signal caravan_arrived(caravan_name: String, days: int)
+signal caravan_restored()   # one was already here when the save was loaded
 signal caravan_departed()
 signal deals_changed()
 signal caravan_trade(kind: String, resource_id: String, quantity: int)
@@ -51,6 +52,8 @@ func _on_new_day(_day: int, _season: String, _year: int) -> void:
 		days_left -= 1
 		if days_left <= 0:
 			_depart()
+		else:
+			emit_signal("deals_changed")   # "leaves in 1 day" now
 		return
 
 	days_since_last += 1
@@ -145,7 +148,7 @@ func accept_deal(index: int) -> String:
 				return "Not enough %s." % deal["give_res"].replace("_", " ")
 			ResourceManager.spend(deal["give_res"], float(deal["give_qty"]), "Caravan sale")
 			EconomyManager.add_gold(deal["gold"], "Caravan: sold %d %s" % [deal["give_qty"], deal["give_res"]])
-			emit_signal("caravan_trade", "caravan", deal["give_res"], deal["give_qty"])
+			emit_signal("caravan_trade", "caravan_sale", deal["give_res"], deal["give_qty"])
 		"barter":
 			if not ResourceManager.can_afford(deal["give_res"], float(deal["give_qty"])):
 				return "Not enough %s." % deal["give_res"].replace("_", " ")
@@ -184,6 +187,6 @@ func from_dict(data: Dictionary) -> void:
 	days_since_last = int(data.get("days_since_last", 99))
 	deals = data.get("deals", []).duplicate(true)
 	if active:
-		emit_signal("caravan_arrived", caravan_name, days_left)
+		emit_signal("caravan_restored")
 	else:
 		emit_signal("caravan_departed")

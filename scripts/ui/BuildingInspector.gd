@@ -23,6 +23,9 @@ func _ready() -> void:
 	SignalBus.close_all_panels.connect(_close)
 	CitizenManager.citizen_assigned.connect(func(_n, _b): _refresh_if_visible())
 	CitizenManager.housing_updated.connect(_refresh_if_visible)
+	TimeManager.new_day.connect(func(_d, _s, _y): _refresh_if_visible(), CONNECT_DEFERRED)
+	SignalBus.open_build_menu.connect(_place, CONNECT_DEFERRED)
+	SignalBus.build_menu_closed.connect(_place)
 	BuildingManager.building_upgraded.connect(func(_b): _refresh_if_visible())
 	EconomyManager.gold_changed.connect(func(_g): if visible: _build_footer())
 	get_viewport().size_changed.connect(_place)
@@ -65,6 +68,9 @@ func _place() -> void:
 	# On phones the panel takes the full height; otherwise it hangs below the HUD.
 	_box.offset_top = ins.y + (10.0 if UIManager.is_compact() else 104.0)
 	_box.offset_bottom = -10.0 - ins.w * 0.5
+	var drawer := get_node_or_null("../BuildMenu")
+	if drawer and drawer.visible:      # sit above it, clear of its cards and ✕
+		_box.offset_bottom = -drawer.covered_height() - 30.0
 
 func _close() -> void:
 	if not visible:
@@ -516,7 +522,7 @@ func _calc_property_value(building: PlacedBuilding) -> float:
 
 func _calc_daily_income(building: PlacedBuilding) -> float:
 	# A game-day is 60 real seconds = 1 real minute, so income/min == income/day
-	var total = BuildingManager.get_live_income_per_minute(building)
+	var total = BuildingManager.get_live_income_per_minute(building) * KitLedger.mults_now()
 	if building.building_id == "house":
 		for npc_id in building.assigned_residents:
 			var npc = CitizenManager.get_citizen_by_id(npc_id)

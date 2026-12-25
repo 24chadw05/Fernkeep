@@ -7,6 +7,7 @@ var _npc: NPC = null
 func _ready() -> void:
 	make_window("", Vector2(900, 880), "blue")
 	SignalBus.open_character_profile.connect(show_npc)
+	TimeManager.new_day.connect(func(_d, _s, _y): refresh_if_open(), CONNECT_DEFERRED)
 
 func show_npc(npc: NPC) -> void:
 	if npc == null:
@@ -44,8 +45,8 @@ func _refresh() -> void:
 	var home := UIKit.card()
 	var hv := UIKit.vbox(6)
 	home.add_child(hv)
-	hv.add_child(UIKit.stat_row(KitPeople.job_name(npc), ("earns %s a day" % UIKit.amount(npc.daily_wage)) if npc.is_employed else "", UIKit.INK, "job"))
-	hv.add_child(UIKit.stat_row(KitPeople.home_name(npc), "%s %s a day" % [KitPeople.pay_word(npc).to_lower(), UIKit.amount(npc.daily_payment)], UIKit.INK, "house"))
+	hv.add_child(UIKit.stat_row(KitPeople.job_name(npc), "a cut of each deal" if npc.assigned_job == "guild_hall" else (("earns %s a day" % UIKit.amount(npc.daily_wage)) if npc.is_employed else ""), UIKit.INK, "job"))
+	hv.add_child(UIKit.stat_row(KitPeople.home_name(npc), "" if npc.house_building_id == "" else "%s %s a day" % [KitPeople.pay_word(npc).to_lower(), UIKit.amount(npc.daily_payment)], UIKit.INK, "house"))
 	var hobby := DataManager.get_hobby(npc.hobby)
 	if not hobby.is_empty():
 		hv.add_child(UIKit.stat_row(str(hobby.get("label", npc.hobby)), "%s a day" % UIKit.amount(float(hobby.get("daily_cost", 0))), UIKit.INK, "heart"))

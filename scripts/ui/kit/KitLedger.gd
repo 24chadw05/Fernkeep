@@ -6,10 +6,15 @@ extends RefCounted
 # income-per-day.
 #
 # Careful: this recalculates city happiness, which emits city_happiness_updated.
-# Never call it from a handler of that signal without a guard.
+# Never call it from a handler of that signal without a guard. Pass the happiness
+# in when it's already known (the HUD does) and nothing is recalculated.
 
-static func projection() -> Dictionary:
-	var mults: float = RecipeManager.get_income_multiplier() * TimeManager.get_income_multiplier() * PrestigeManager.get_income_multiplier()
+# What the season, potions and Renown do to everything the town earns.
+static func mults_now() -> float:
+	return RecipeManager.get_income_multiplier() * TimeManager.get_income_multiplier() * PrestigeManager.get_income_multiplier()
+
+static func projection(happiness: float = -1.0) -> Dictionary:
+	var mults := mults_now()
 	var businesses: Array = []
 	var houses: Array = []
 	var total_revenue := 0.0
@@ -19,7 +24,7 @@ static func projection() -> Dictionary:
 		if not b.is_active:
 			continue
 		if b.building_id == "house":
-			var rent := 0.0
+			var rent: float = BuildingManager.get_live_income_per_minute(b) * mults
 			for npc_id in b.assigned_residents:
 				var npc = CitizenManager.get_citizen_by_id(npc_id)
 				if npc:
@@ -40,7 +45,8 @@ static func projection() -> Dictionary:
 		businesses.append({"b": b, "revenue": revenue, "wages": wages})
 		total_revenue += revenue
 
-	var happiness: float = CitizenManager.calculate_city_happiness()
+	if happiness < 0.0:
+		happiness = CitizenManager.calculate_city_happiness()
 	var baseline: float = EconomyManager.BASELINE_GOLD_PER_SECOND * 60.0 * (happiness / 100.0) * mults
 	var groceries := 0.0
 	if BuildingManager.has_building_type("market"):

@@ -40,10 +40,20 @@ func _free_at(g: Vector2) -> bool:
 		return true
 	return MapLayout.is_land(c) and MapManager.building_at(c) == null
 
+# Something was built on top of us: stand beside it instead.
+func _step_aside() -> void:
+	for i in 40:
+		var g := home + Vector2.from_angle(randf() * TAU) * randf_range(0.0, radius + i * 0.15)
+		if _free_at(g):
+			place(g)
+			return
+
 func _process(delta: float) -> void:
 	if _rest > 0.0:
 		_rest -= delta
 		if _rest <= 0.0:
+			if not _free_at(grid_pos):
+				_step_aside()
 			for i in 8:
 				_target = home + Vector2.from_angle(randf() * TAU) * randf_range(0.4, radius)
 				if _free_at(_target) and _free_at((_target + grid_pos) * 0.5):

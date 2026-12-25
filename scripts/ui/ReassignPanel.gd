@@ -35,7 +35,7 @@ func _refresh() -> void:
 	var places := KitPeople.workplaces(npc)
 	if places.is_empty():
 		list.add_child(UIKit.empty_state("job", "Nowhere to work yet", "Build a farm, a tavern or a market and there will be jobs to fill.",
-			UIKit.button("Open the build menu", "gold", func(): close_panel(); SignalBus.open_build_menu.emit())))
+			UIKit.button("Open the build menu", "gold", func(): close_panel(); get_node("../BuildMenu").show_tab("buildings"))))
 	for b in places:
 		list.add_child(KitPeople.job_row(npc, b, _on_assign))
 

@@ -95,7 +95,9 @@ func can_prestige() -> bool:
 
 # Renown banked for founding anew right now — rewards a bigger, more developed city.
 func renown_reward() -> float:
-	var buildings = BuildingManager.placed_buildings.size()
+	# Decor is left out: a hundred hedges are not a hundred buildings.
+	var buildings = BuildingManager.placed_buildings.filter(
+		func(b): return b.get_data().get("category", "") != "decor").size()
 	var reward = ProgressionManager.player_level * 1.0 \
 		+ buildings * 2.0 \
 		+ ProgressionManager.town_hall_level * 3.0 \

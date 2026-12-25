@@ -40,7 +40,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("noise", load("res://assets/world/noise.png"))
 	_mat.set_shader_parameter("cells", _tex)
 	var quad := Polygon2D.new()
-	quad.polygon = PackedVector2Array([Vector2(-9600, -5400), Vector2(9600, -5400), Vector2(9600, 6400), Vector2(-9600, 6400)])
+	quad.polygon = PackedVector2Array([Vector2(-16000, -11000), Vector2(16000, -11000), Vector2(16000, 12000), Vector2(-16000, 12000)])
 	quad.material = _mat
 	add_child(quad)
 	set_port_repaired(false)

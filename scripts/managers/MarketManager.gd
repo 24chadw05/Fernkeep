@@ -6,22 +6,25 @@ extends Node
 # down. Prices are clamped: never below MIN_PRICE (1g), never above
 # PRICE_CAP_MULT× base.
 #
-# NOTE ON CADENCE: in practice prices reprice once per GAME DAY (60 real
-# seconds), because _on_new_day calls reprice_all(). REPRICE_SECONDS is only a
-# backstop for a paused/very slow clock and almost never fires first. That means
-# DEMAND_DECAY compounds daily, so a price crashed by dumping stock recovers
-# over roughly a game week rather than lingering.
+# Every unit traded moves the price a little, and a big trade is charged along
+# the way: the hundredth log sells for less than the first. So a price can't be
+# pumped up or knocked down and then traded against in one lump.
+#
+# Each GAME DAY (60 real seconds) demand relaxes toward calm, so a price crashed
+# by dumping stock recovers over roughly a game week. REPRICE_SECONDS is only a
+# backstop for a paused/very slow clock and almost never fires first.
 const REPRICE_SECONDS: float = 1800.0   # backstop only; the daily tick beats it
 const MIN_PRICE: float = 1.0            # no material trades below 1 gold
 const PRICE_CAP_MULT: float = 10.0      # …or above 10x its hidden base value
-const DEMAND_PER_UNIT: float = 0.01     # each unit traded moves demand (100 units ≈ 2x)
+const DEMAND_PER_UNIT: float = 0.004    # each unit traded moves demand (250 units ≈ 2x)
 const DEMAND_MIN: float = -1.0          # demand floor (maps price toward 1g)
 const DEMAND_MAX: float = 9.0           # demand ceiling (maps price toward 10x)
 const DEMAND_DECAY: float = 0.85        # demand relaxes toward 0 each reprice (mean reversion)
 const DEMAND_DRIFT: float = 0.04        # small random wander each reprice (never fully still)
 const SELL_MARGIN: float = 0.7          # the house keeps 30%: sell price = 70% of market value
+const MAX_SELL_SHARE: float = 0.98      # with every bonus, still under the cheapest buy price
 
-# resource_id → {base_value (fixed, hidden), demand (net, live), price (shown, 30-min cached)}
+# resource_id → {base_value (fixed, hidden), demand (net), price (what the next unit costs)}
 var goods: Dictionary = {
 	"wood":             {"base_value": 5.0,   "demand": 0.0, "price": 5.0},
 	"stone":            {"base_value": 8.0,   "demand": 0.0, "price": 8.0},
@@ -42,6 +45,7 @@ var goods: Dictionary = {
 	# Fresh catches — sellable at market; legendary fish stays off the books
 	"river_fish":       {"base_value": 14.0,  "demand": 0.0, "price": 14.0},
 	"lake_trout":       {"base_value": 30.0,  "demand": 0.0, "price": 30.0},
+	"enchanted_crops":  {"base_value": 60.0,  "demand": 0.0, "price": 60.0},
 }
 
 var _reprice_timer: float = 0.0
@@ -91,10 +95,33 @@ func get_unit_sell_price(resource_id: String) -> float:
 	var g: Dictionary = goods.get(resource_id, {})
 	if g.is_empty():
 		return 0.0
-	return maxf(MIN_PRICE, g["price"] * SELL_MARGIN * RecipeManager.get_market_sell_multiplier())
+	return g["price"] * _sell_share()
 
 func get_buy_price(resource_id: String, quantity: int) -> float:
-	return get_unit_buy_price(resource_id) * quantity * (1.0 - get_bulk_discount(quantity))
+	return _value_of(resource_id, quantity, 1.0) * (1.0 - get_bulk_discount(quantity))
+
+# The part of a good's value the market pays out. Bonuses raise it, but never
+# past the best bulk price, or buying and selling back would mint gold.
+func _sell_share() -> float:
+	return minf(SELL_MARGIN * RecipeManager.get_market_sell_multiplier(),
+		MAX_SELL_SHARE * (1.0 - get_bulk_discount(int(BULK_TIERS[0][0]))))
+
+func _price_at(resource_id: String, demand: float) -> float:
+	var base: float = goods[resource_id]["base_value"]
+	return clampf(base * (1.0 + clampf(demand, DEMAND_MIN, DEMAND_MAX)), MIN_PRICE, base * PRICE_CAP_MULT)
+
+# What a run of units is worth as each one nudges the price. direction: 1 when
+# buying (dearer as you go), -1 when selling (cheaper as you go).
+func _value_of(resource_id: String, quantity: int, direction: float) -> float:
+	if quantity <= 0 or not goods.has(resource_id):
+		return 0.0
+	var demand: float = goods[resource_id]["demand"]
+	var total := 0.0
+	# past this many units demand has hit its limit and the price stands still
+	var moving := mini(quantity, int((DEMAND_MAX - DEMAND_MIN) / DEMAND_PER_UNIT) + 1)
+	for i in moving:
+		total += _price_at(resource_id, demand + direction * DEMAND_PER_UNIT * (i + 0.5))
+	return total + (quantity - moving) * _price_at(resource_id, DEMAND_MAX if direction > 0.0 else DEMAND_MIN)
 
 # ── Orders ───────────────────────────────────────────────────────────────────
 
@@ -133,28 +160,27 @@ func advance_orders(seconds: float) -> void:
 		emit_signal("orders_changed")
 
 func get_sell_price(resource_id: String, quantity: int) -> float:
-	return get_unit_sell_price(resource_id) * quantity
+	return _value_of(resource_id, quantity, -1.0) * _sell_share()
 
 # Nudge a good's demand and clamp it. Buying = positive, selling = negative.
-# The shown price does NOT move until the next reprice (see cadence note above).
 func adjust_demand(resource_id: String, amount: float) -> void:
 	if not goods.has(resource_id):
 		return
 	goods[resource_id]["demand"] = clampf(
 		goods[resource_id]["demand"] + amount, DEMAND_MIN, DEMAND_MAX
 	)
+	goods[resource_id]["price"] = _price_at(resource_id, goods[resource_id]["demand"])
 
-# Recompute every good's shown price from its accumulated demand, then relax
-# demand toward zero with a little random wander so the market never sits still.
+# Relax demand toward zero with a little random wander, so the market never sits
+# still, and price every good to match.
 func reprice_all() -> void:
 	for res_id in goods:
 		var g: Dictionary = goods[res_id]
-		var base: float = g["base_value"]
-		g["price"] = clampf(base * (1.0 + g["demand"]), MIN_PRICE, base * PRICE_CAP_MULT)
 		g["demand"] = clampf(
 			g["demand"] * DEMAND_DECAY + randf_range(-DEMAND_DRIFT, DEMAND_DRIFT),
 			DEMAND_MIN, DEMAND_MAX
 		)
+		g["price"] = _price_at(res_id, g["demand"])
 	emit_signal("prices_updated")
 	print("[MarketManager] Prices re-rolled from demand.")
 
@@ -177,12 +203,17 @@ func buy(resource_id: String, quantity: int) -> bool:
 	else:
 		ResourceManager.add(resource_id, quantity, "Market purchase")
 	adjust_demand(resource_id, DEMAND_PER_UNIT * quantity)
-	ProgressionManager.reward_xp("trade_completed")
+	_reward_trade(total_cost)
 	emit_signal("prices_updated")
 	emit_signal("trade_completed", "buy", resource_id, quantity)
 	if not is_ordered_good(resource_id):
 		SignalBus.show_notification.emit("Bought %d %s for %.0f gold" % [quantity, _display(resource_id), total_cost])
 	return true
+
+# A trade worth 100 gold or more earns the full reward; a single log, next to
+# nothing.
+func _reward_trade(gold: float) -> void:
+	ProgressionManager.add_xp(ProgressionManager.XP_REWARDS["trade_completed"] * minf(gold / 100.0, 1.0), "trade_completed")
 
 func sell(resource_id: String, quantity: int) -> bool:
 	if quantity <= 0 or not goods.has(resource_id):
@@ -194,7 +225,7 @@ func sell(resource_id: String, quantity: int) -> bool:
 	ResourceManager.spend(resource_id, float(quantity), "Market sale")
 	EconomyManager.add_gold(total_gold, "Market: sold %d %s" % [quantity, resource_id])
 	adjust_demand(resource_id, -DEMAND_PER_UNIT * quantity)
-	ProgressionManager.reward_xp("trade_completed")
+	_reward_trade(total_gold)
 	emit_signal("prices_updated")
 	emit_signal("trade_completed", "sell", resource_id, quantity)
 	SignalBus.show_notification.emit("Sold %d %s for %.0f gold" % [quantity, _display(resource_id), total_gold])
@@ -252,12 +283,7 @@ func from_dict(data: Dictionary) -> void:
 		if goods.has(res_id) and data[res_id] is Dictionary:
 			var g: Dictionary = data[res_id]
 			goods[res_id]["demand"] = clampf(float(g.get("demand", 0.0)), DEMAND_MIN, DEMAND_MAX)
-			# Restore the shown price; older saves (no "price") re-derive from demand
-			if g.has("price"):
-				goods[res_id]["price"] = float(g["price"])
-			else:
-				var base: float = goods[res_id]["base_value"]
-				goods[res_id]["price"] = clampf(base * (1.0 + goods[res_id]["demand"]), MIN_PRICE, base * PRICE_CAP_MULT)
+			goods[res_id]["price"] = _price_at(res_id, goods[res_id]["demand"])
 	emit_signal("prices_updated")
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -266,7 +292,7 @@ func eta_text(seconds: float) -> String:
 	var days := seconds / TimeManager.DAY_LENGTH_SECONDS
 	if days >= 0.95:
 		return "%d day%s" % [roundi(days), "" if roundi(days) == 1 else "s"]
-	return "%d hours" % maxi(1, roundi(days * 24.0))   # in-game hours
+	return UIKit.plural(maxi(1, roundi(days * 24.0)), "hour")   # in-game hours
 
 func _display(resource_id: String) -> String:
 	return resource_id.replace("_", " ")

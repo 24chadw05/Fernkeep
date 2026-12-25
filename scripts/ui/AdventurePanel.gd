@@ -17,6 +17,10 @@ func _ready() -> void:
 		if AdventureManager.run.is_empty():
 			_phase = "board"
 			_party.clear()
+		elif AdventureManager.encounter().is_empty() or int(AdventureManager.run["hearts"]) <= 0:
+			_wrap_up()              # the last encounter was behind them already
+		elif _phase in ["board", "party", "end"]:
+			_phase = "road"         # picked up again after a load
 		open_panel())
 	AdventureManager.board_changed.connect(func(): if _phase == "board": refresh_if_open())
 
@@ -93,7 +97,7 @@ func _board(list: VBoxContainer) -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 		list.add_child(card)
-	win.footer.add_child(UIKit.chip("quests", "%d tales told" % AdventureManager.completed, "gold"))
+	win.footer.add_child(UIKit.chip("quests", "%s told" % UIKit.plural(AdventureManager.completed, "tale"), "gold"))
 
 # ── companions ───────────────────────────────────────────────────────────────
 
@@ -123,7 +127,10 @@ func _choose_party(list: VBoxContainer) -> void:
 	win.footer.add_child(UIKit.button("Set out" if not _party.is_empty() else "Set out alone", "green", func():
 		if AdventureManager.start(_pick, _party):
 			AudioManager.play("whoosh")
-			_go("road"), "", Vector2(280, 84)))
+			_go("road")
+		else:
+			SignalBus.show_notification.emit(AdventureManager.blocker() + ".")
+			_go("board"), "", Vector2(280, 84)))
 
 # ── on the road ──────────────────────────────────────────────────────────────
 

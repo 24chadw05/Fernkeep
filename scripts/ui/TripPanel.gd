@@ -15,6 +15,8 @@ func _ready() -> void:
 	make_window("Where to?", Vector2(1240, 900), "green", "forage")
 	SignalBus.open_forage_panel.connect(_show.bind(false))
 	SignalBus.open_fishing_panel.connect(_show.bind(true))
+	ForageManager.charges_changed.connect(func(_c): refresh_if_open())
+	FishingManager.charges_changed.connect(func(_c): refresh_if_open())
 
 func _show(fishing: bool) -> void:
 	_fishing = fishing

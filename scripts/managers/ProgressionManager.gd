@@ -10,11 +10,12 @@ var total_xp_earned: float = 0.0
 # XP rewards
 const XP_REWARDS = {
 	"building_placed":    25.0,
+	"decor_placed":        2.0,
 	"building_upgraded":  15.0,
 	"npc_arrived":        20.0,
 	"quest_completed":    50.0,
 	"day_survived":        5.0,
-	"trade_completed":    10.0,
+	"trade_completed":    10.0,   # market trades earn a share of this by value
 	"dish_unlocked":      30.0,
 	"season_completed":   75.0,
 	"foraging_trip":      12.0,

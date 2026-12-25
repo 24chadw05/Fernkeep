@@ -161,7 +161,8 @@ func _ask(accept: bool) -> void:
 			_phase = "after"
 			AudioManager.play("coin")
 		"left":
-			_last = "They've gone. They would have paid %s." % UIKit.num(floorf(float(_customer["limit"])))
+			_last = "Your %s ran out before you could sell it." % ResourceManager.get_item_label(_customer["resource"]).to_lower() if _customer.get("short", false) \
+				else "They've gone. They would have paid %s." % UIKit.num(floorf(float(_customer["limit"])))
 			_phase = "after"
 			AudioManager.play("error")
 		_:

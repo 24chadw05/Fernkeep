@@ -38,6 +38,7 @@ func _connect_late_signals() -> void:
 	ForageManager.foraged.connect(_on_foraged)
 	FishingManager.fish_caught.connect(_on_foraged)
 	CaravanManager.caravan_trade.connect(_on_trade_completed)
+	CookingManager.dish_cooked.connect(_on_dish_cooked)
 	AdventureManager.adventure_finished.connect(func(r): if r.done: _credit_counter(["adventure"], func(_o): return true, 1.0))
 	InteriorManager.furnished.connect(func(_b, _i): _check_all())
 	RoadManager.road_painted.connect(func(_c, _t): _check_active_objectives())
@@ -68,6 +69,7 @@ func get_cost_multiplier() -> float:
 		if c.good_skill == "architect":
 			mult *= 0.9
 			break
+	mult *= 1.0 - minf(RecipeManager.get_build_discount(), 0.5)
 	return mult
 
 # ── Trigger evaluation ────────────────────────────────────────────────────────
@@ -76,7 +78,13 @@ func _check_all() -> void:
 	_activate_eligible_quests()
 	_check_active_objectives()
 
+# True while a save is being read: managers announce their new state one by one,
+# and nothing may be completed or begun on a half-loaded town.
+var hold := false
+
 func _activate_eligible_quests() -> void:
+	if hold:
+		return
 	for quest_id in DataManager.get_all_quest_ids():
 		if is_completed(quest_id) or is_active(quest_id):
 			continue
@@ -233,6 +241,8 @@ func _get_stat(stat: String) -> float:
 # ── Counter events ────────────────────────────────────────────────────────────
 
 func _credit_counter(types: Array, matcher: Callable, amount: float) -> void:
+	if hold:
+		return
 	var any_hit = false
 	for quest_id in active_quests.keys():
 		var quest = DataManager.get_quest(quest_id)
@@ -260,8 +270,8 @@ func _on_resource_produced(building_id: String, resource_id: String, amount: flo
 func _on_trade_completed(kind: String, resource_id: String, quantity: int) -> void:
 	if active_quests.is_empty():
 		return
-	# Gathering by purchase also counts (market orders, caravan buys)
-	_credit_counter(["gather"], func(obj): return kind in ["buy", "caravan"] and str(obj.get("ingredient", "")) == resource_id, float(quantity))
+	# Gathering by purchase also counts (market orders, caravans, the port)
+	_credit_counter(["gather"], func(obj): return kind in ["buy", "caravan", "barter", "trade_port"] and str(obj.get("ingredient", "")) == resource_id, float(quantity))
 	# Trade objectives match by type: "caravan" needs caravan/barter deals,
 	# "barter" needs a barter; untyped objectives accept any trade
 	_credit_counter(["trade"], func(obj): return _trade_type_matches(str(obj.get("trade_type", "")), kind), 1.0)
@@ -270,7 +280,7 @@ func _trade_type_matches(wanted: String, kind: String) -> bool:
 	if wanted == "":
 		return true
 	if wanted == "caravan":
-		return kind in ["caravan", "barter"]
+		return kind in ["caravan", "caravan_sale", "barter"]
 	return wanted == kind
 
 func _on_dish_served(dish_id: String, _building_instance_id: String, _gold: float, serves: int) -> void:
@@ -278,6 +288,11 @@ func _on_dish_served(dish_id: String, _building_instance_id: String, _gold: floa
 		return
 	_credit_counter(["serve_dish"], func(obj): return str(obj.get("dish", "")) == dish_id, float(serves))
 	_credit_counter(["cook"], func(obj): return str(obj.get("dish", "")) == dish_id, 1.0)
+
+# Cooked by the player in the Kitchen, for a citizen's request.
+func _on_dish_cooked(dish_id: String, stars: int) -> void:
+	if stars > 0:
+		_credit_counter(["cook"], func(obj): return str(obj.get("dish", "")) == dish_id, 1.0)
 
 func _on_potion_crafted(potion_id: String) -> void:
 	if active_quests.is_empty():
@@ -309,7 +324,7 @@ func _check_active_objectives() -> void:
 		_check_quest(quest_id)
 
 func _check_quest(quest_id: String) -> void:
-	if not active_quests.has(quest_id):
+	if hold or not active_quests.has(quest_id):
 		return
 	var quest = DataManager.get_quest(quest_id)
 	var objectives: Array = quest.get("objectives", [])

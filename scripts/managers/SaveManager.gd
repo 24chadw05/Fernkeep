@@ -23,6 +23,11 @@ var last_save_timestamp: int = 0  # unix time of the save we just loaded
 var camera_state: Dictionary = {}
 # Set when load_game refused a pre-new-map save, so GameManager can explain.
 var rejected_old_save: bool = false
+# Set by load_game() when neither the save nor its backup could be read.
+var unreadable_save: bool = false
+# No saving while travelling between towns: the one on screen is already banked
+# (or was just deleted) and the slot is about to change.
+var hold_saves: bool = false
 
 var settings: Dictionary = {
 	"autosave": true,
@@ -74,18 +79,16 @@ func has_save(slot: int = -1) -> bool:
 	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")
 
 func get_slot_info(slot: int) -> Dictionary:
+	if not has_save(slot):
+		return {"exists": false, "name": "Town %d" % slot, "timestamp": ""}
+	# Same order as load_game: a town that only survives in its backup still
+	# shows its name, and keeps it through the next save.
 	var path = get_slot_path(slot)
-	if not FileAccess.file_exists(path):
-		return {"exists": false, "name": "Slot %d" % slot, "timestamp": ""}
-	var file = FileAccess.open(path, FileAccess.READ)
-	if not file:
-		return {"exists": false, "name": "Slot %d" % slot, "timestamp": ""}
-	var json = JSON.new()
-	var err = json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		return {"exists": true, "name": "Slot %d" % slot, "timestamp": ""}
-	var data: Dictionary = json.get_data()
+	var data = _read_save(path)
+	if data == null:
+		data = _read_save(path + ".bak")
+	if data == null:
+		return {"exists": true, "name": "Town %d" % slot, "timestamp": ""}
 	var meta: Dictionary = data.get("meta", {})
 	var ts = int(data.get("timestamp", 0))
 	var ts_str = ""
@@ -94,9 +97,13 @@ func get_slot_info(slot: int) -> Dictionary:
 		ts_str = "%d/%d/%d %02d:%02d" % [dt.month, dt.day, dt.year, dt.hour, dt.minute]
 	return {
 		"exists": true,
-		"name": meta.get("slot_name", "Slot %d" % slot),
+		"name": _town_name(str(meta.get("slot_name", "")), slot),
 		"timestamp": ts_str,
 	}
+
+# Until it's given a name a town goes by its number.
+func _town_name(saved: String, slot: int) -> String:
+	return "Town %d" % slot if saved == "" or saved == "Slot %d" % slot else saved
 
 func set_slot_name(slot: int, name: String) -> void:
 	var path = get_slot_path(slot)
@@ -110,6 +117,8 @@ func set_slot_name(slot: int, name: String) -> void:
 		file.close()
 		return
 	file.close()
+	if not (json.get_data() is Dictionary):
+		return
 	var data: Dictionary = json.get_data()
 	if not data.has("meta"):
 		data["meta"] = {}
@@ -119,12 +128,12 @@ func set_slot_name(slot: int, name: String) -> void:
 # ── Save / Load / Delete ───────────────────────────────────────────────────────
 
 func save(slot: int = -1, is_autosave: bool = false) -> void:
-	if at_title:
+	if at_title or hold_saves:
 		return
 	var s = slot if slot > 0 else active_slot
 	settings["last_slot"] = s
 	save_settings()
-	var slot_name = get_slot_info(s).get("name", "Slot %d" % s)
+	var slot_name = get_slot_info(s).get("name", "Town %d" % s)
 	var data = {
 		"version": CURRENT_VERSION,
 		"timestamp": Time.get_unix_time_from_system(),
@@ -242,6 +251,11 @@ func load_game(slot: int = -1) -> bool:
 		# set aside (not deleted) so it can still be inspected or recovered.
 		data = _read_save(path + ".bak")
 		if data == null:
+			# Nothing readable. Keep both files out of the way of the next save.
+			for suffix in ["", ".bak"]:
+				if FileAccess.file_exists(path + suffix):
+					DirAccess.rename_absolute(path + suffix, path + suffix + ".corrupt")
+					unreadable_save = true
 			return false
 		if FileAccess.file_exists(path):
 			DirAccess.rename_absolute(path, path + ".corrupt")
@@ -290,6 +304,8 @@ func load_game(slot: int = -1) -> bool:
 		data["cooking"] = {}
 		data["tutorial"] = {}   # existing players never see the tutorial
 
+	QuestManager.hold = true      # until every manager holds this town
+	QuestManager.reset()
 	var econ: Dictionary = data.get("economy", {})
 	EconomyManager.gold = float(econ.get("gold", 0.0))
 	EconomyManager.total_earned = float(econ.get("total_earned", 0.0))
@@ -334,6 +350,7 @@ func load_game(slot: int = -1) -> bool:
 	AdventureManager.from_dict(data.get("adventures", {}))
 	MapManager.from_dict(data.get("map", {}))
 
+	QuestManager.hold = false
 	print("[SaveManager] Loaded slot %d (v%d → v%d)." % [s, version, CURRENT_VERSION])
 	emit_signal("game_loaded")
 	return true
@@ -361,10 +378,18 @@ func _notify_restored_from_backup() -> void:
 		"Your save file was damaged — restored from the previous save.", 4.0
 	)
 
+# Point the game at another slot. Call it right before reloading the scene.
+func go_to_slot(slot: int, new_town: bool = false) -> void:
+	hold_saves = false
+	active_slot = slot
+	settings["last_slot"] = slot
+	save_settings()
+	pending_new_game = new_town or not has_save(slot)
+
 func delete_slot(slot: int) -> void:
 	var path = get_slot_path(slot)
 	var removed := false
-	for suffix in ["", ".bak", ".tmp", ".corrupt"]:
+	for suffix in ["", ".bak", ".tmp", ".corrupt", ".bak.corrupt"]:
 		if FileAccess.file_exists(path + suffix):
 			DirAccess.remove_absolute(path + suffix)
 			removed = true

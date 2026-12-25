@@ -3,6 +3,7 @@ extends KitPanel
 # Your towns: three slots, each with its own settlement.
 
 signal slot_chosen(slot: int)
+signal slots_changed()
 
 # When set, choosing a slot only emits slot_chosen (the title screen decides
 # what happens next) instead of switching towns here.
@@ -59,7 +60,8 @@ func _slot_row(slot: int, info: Dictionary) -> Control:
 		name_edit.text_submitted.connect(func(_t): name_edit.release_focus())
 		name_edit.focus_exited.connect(func():
 			if name_edit.text.strip_edges() != "":
-				SaveManager.set_slot_name(slot, name_edit.text.strip_edges()))
+				SaveManager.set_slot_name(slot, name_edit.text.strip_edges())
+				slots_changed.emit())
 		col.add_child(name_edit)
 		var chips := UIKit.flow(8, 6)
 		if current:
@@ -75,11 +77,11 @@ func _slot_row(slot: int, info: Dictionary) -> Control:
 	if not info["exists"]:
 		acts.add_child(UIKit.button("Found a town", "green", _launch.bind(slot), "", Vector2(210, 76)))
 	elif mode == "new":
-		acts.add_child(UIKit.button("Replace", "crimson", _ask_replace.bind(slot, info), "", Vector2(210, 76)))
+		acts.add_child(UIKit.button("Replace", "crimson", _ask_replace.bind(slot), "", Vector2(210, 76)))
 	else:
 		if not current:
 			acts.add_child(UIKit.button("Play", "green", _launch.bind(slot), "", Vector2(210, 76)))
-		acts.add_child(UIKit.button("Delete", "paper", _ask_delete.bind(slot, info), "", Vector2(210, 62)))
+		acts.add_child(UIKit.button("Delete", "paper", _ask_delete.bind(slot), "", Vector2(210, 62)))
 	return card
 
 func _launch(slot: int) -> void:
@@ -89,24 +91,36 @@ func _launch(slot: int) -> void:
 	# Bank the city that's running now before leaving it. Switching slots reloads
 	# the scene, and anything since the last autosave (up to 5 minutes) was lost.
 	SaveManager.save()
-	SaveManager.active_slot = slot
-	SaveManager.settings["last_slot"] = slot
-	SaveManager.save_settings()
-	SaveManager.pending_new_game = not SaveManager.has_save(slot)
-	var tree := get_tree()
-	UIKit.fade_through(func(): tree.reload_current_scene(), 0.3, "To the road…")
+	_travel(slot)
 
-func _ask_replace(slot: int, info: Dictionary) -> void:
-	_popup.open("Replace %s?" % info.get("name", "this town"), [
+# The slot only changes once the screen is dark, right before the reload: a save
+# landing during the fade would otherwise write this town over the other one.
+func _travel(slot: int) -> void:
+	if SaveManager.hold_saves:
+		return                  # already on the road
+	SaveManager.hold_saves = true
+	var tree := get_tree()
+	UIKit.fade_through(func():
+		SaveManager.go_to_slot(slot)
+		tree.reload_current_scene(), 0.3, "To the road…")
+
+func _ask_replace(slot: int) -> void:
+	_popup.open("Replace %s?" % SaveManager.get_slot_info(slot).get("name", "this town"), [
 		{"type": "warn", "text": "The town already here will be gone for good."}],
 		"Replace it", func(): slot_chosen.emit(slot), "crimson")
 
-func _ask_delete(slot: int, info: Dictionary) -> void:
-	_popup.open("Delete %s?" % info.get("name", "this town"), [
-		{"type": "warn", "text": "Its streets, its people and all its gold will be gone for good."}],
+func _ask_delete(slot: int) -> void:
+	var rows := [{"type": "warn", "text": "Its streets, its people and all its gold will be gone for good."}]
+	if slot == SaveManager.active_slot and not choose_only:
+		rows.append({"type": "note", "text": "You are playing this town now, so a new one will be founded in its place."})
+	_popup.open("Delete %s?" % SaveManager.get_slot_info(slot).get("name", "this town"), rows,
 		"Delete it", func(): _delete(slot), "crimson")
 
 func _delete(slot: int) -> void:
 	SaveManager.delete_slot(slot)
+	if slot == SaveManager.active_slot and not choose_only:
+		_travel(slot)      # without saving, or the deleted town would come straight back
+		return
+	slots_changed.emit()
 	_refresh()
 	settle()

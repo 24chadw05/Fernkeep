@@ -72,6 +72,7 @@ func _down() -> void:
 	_tw.tween_property(self, "scale", Vector2(squash, squash), 0.05)
 
 func _up() -> void:
+	release_focus()     # or Space and Enter would press it again, even behind a window
 	if _tw: _tw.kill()
 	_tw = create_tween()
 	_tw.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

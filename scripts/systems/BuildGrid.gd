@@ -31,17 +31,16 @@ var drag_confirmed: bool = false
 # the HUD's Place button confirms it (desktop can still double-click).
 var _touch: bool = DisplayServer.is_touchscreen_available()
 var _place_press: Vector2 = Vector2.INF
+var _set_down := false
 
 # Road paint state
 var is_road_mode: bool = false
 var current_road_type: String = ""
 var _last_road_warn: int = 0  # throttles the "not enough materials" toast while dragging
-var _road_painting: bool = false  # true while left mouse held in road mode
 
 # Road erase state
 var is_road_erase_mode: bool = false
 var is_clear_mode: bool = false   # erase mode, but felling woodland instead
-var _road_erasing: bool = false  # true while left mouse held in erase mode
 
 # Colours
 var valid_color:   Color = Color(0.45, 0.95, 0.40, 0.38)
@@ -61,10 +60,14 @@ func _ready() -> void:
 	)
 	SignalBus.close_all_panels.connect(func():
 		grid_visible = false
+		if drag_confirmed:
+			_reset_drag()      # Esc in the middle of a move calls it off
 		queue_redraw()
 	)
 	SignalBus.build_menu_closed.connect(func():
 		grid_visible = false
+		if drag_confirmed:
+			_reset_drag()
 		queue_redraw()
 	)
 	SignalBus.cancel_road_mode_requested.connect(func():
@@ -86,7 +89,7 @@ func _overlay_on() -> bool:
 
 func _draw() -> void:
 	# Building placement preview (hidden while hovering the build menu)
-	if is_build_mode and pending_building_id != "" and not _mouse_on_ui:
+	if is_build_mode and pending_building_id != "" and (_set_down or not _mouse_on_ui):
 		_draw_footprint(hover_cell, building_size, _placement_tint())
 	if is_road_mode and not _mouse_on_ui:
 		if not grid.has(hover_cell) and MapLayout.is_road_paintable(hover_cell):
@@ -94,7 +97,7 @@ func _draw() -> void:
 	if is_road_erase_mode and not _mouse_on_ui:
 		if RoadManager.is_road(hover_cell) and hover_cell != MapLayout.ENTRANCE:
 			_draw_footprint(hover_cell, Vector2i.ONE, road_erase_color)
-	if drag_building != null and drag_confirmed:
+	if drag_building != null and drag_confirmed and not _mouse_on_ui:
 		var origin := hover_cell - drag_grab_offset
 		_draw_footprint(origin, drag_building.get_size(),
 			valid_color if _is_footprint_valid_for_drag(origin, drag_building.get_size(), drag_building) else invalid_color)
@@ -116,13 +119,13 @@ func _update_ghost() -> void:
 	var b: PlacedBuilding = null
 	var origin := Vector2i.ZERO
 	var ok := false
-	if is_build_mode and pending_building_id != "" and not _mouse_on_ui:
+	if is_build_mode and pending_building_id != "" and (_set_down or not _mouse_on_ui):
 		b = PlacedBuilding.new()
 		b.building_id = pending_building_id
 		b.sprite_path = pending_sprite_path
 		origin = hover_cell
 		ok = is_footprint_valid(origin, building_size)
-	elif drag_building != null and drag_confirmed:
+	elif drag_building != null and drag_confirmed and not _mouse_on_ui:
 		b = drag_building
 		origin = hover_cell - drag_grab_offset
 		ok = _is_footprint_valid_for_drag(origin, b.get_size(), b)
@@ -151,7 +154,9 @@ func _process(_delta: float) -> void:
 		_mouse_on_ui = _is_mouse_over_ui()
 		# On touch the ghost stays where it was tapped instead of following
 		# the finger around while the player pans the map.
-		if not (is_build_mode and _touch):
+		# With a mouse it follows until a click sets it down, so the trip to the
+		# Place button doesn't drag it along.
+		if not (is_build_mode and (_touch or _set_down)):
 			update_hover()
 		queue_redraw()
 	var world := get_node_or_null("../World")
@@ -161,63 +166,102 @@ func _process(_delta: float) -> void:
 
 # ── Input ─────────────────────────────────────────────────────────────────────
 
-func _input(event: InputEvent) -> void:
-	# ── Road erase mode ──────────────────────────────────────────────────────
-	if is_road_erase_mode:
-		if event is InputEventMouseMotion:
-			if _is_mouse_over_ui():
-				_road_erasing = false  # stroke ends at the menu edge
-				return
+# Two fingers always belong to the camera. As soon as the second one lands, drop
+# whatever the first had begun, and sit out the rest until every finger is up.
+var _fingers: Dictionary = {}
+var _two_fingers := false
+
+func _finger_input(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_fingers[event.index] = true
+			if _fingers.size() >= 2:
+				_two_fingers = true
+				_drop_everything()
+		else:
+			_fingers.erase(event.index)
+			if _fingers.is_empty():
+				_two_fingers = false
+		return true
+	return _two_fingers and event is InputEventMouse
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_fingers.clear()
+		_two_fingers = false
+		_drop_everything()
+
+func _drop_everything() -> void:
+	_reset_drag()
+	_painting = false
+	_first_tile = false
+	_place_press = Vector2.INF
+	_landmark_press = null
+
+# Laying roads, lifting them and felling woodland all paint the same way. On a
+# touch screen the first tile waits until the finger moves or lifts, in case it
+# turns out to be the start of a pinch.
+var _painting := false
+var _first_tile := false
+var _paint_from: Vector2
+
+func _road_tool(event: InputEvent, fn: Callable, cancel: Callable) -> void:
+	if not (event is InputEventMouseMotion or event is InputEventMouseButton):
+		return
+	if _is_mouse_over_ui():
+		_painting = false      # the stroke ends at the menu's edge
+		_first_tile = false
+		return
+	if event is InputEventMouseMotion:
+		update_hover()
+		if _painting and not _touch and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_painting = false  # the release got lost (another window, a dialog)
+		if _painting and not (_first_tile and event.position.distance_to(_paint_from) < DRAG_THRESHOLD):
+			_lay_first_tile(fn)
+			_stroke(fn)
+		get_viewport().set_input_as_handled()
+	elif event.button_index == MOUSE_BUTTON_RIGHT:
+		cancel.call()
+		get_viewport().set_input_as_handled()
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
 			update_hover()
-			if _road_erasing:
-				_stroke(_erase_road_at)
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventMouseButton:
-			if _is_mouse_over_ui():
-				_road_erasing = false
-				return
-			if event.button_index == MOUSE_BUTTON_RIGHT:
-				cancel_road_erase_mode()
-				get_viewport().set_input_as_handled()
-				return
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				_road_erasing = event.pressed
-				if event.pressed:
-					update_hover()
-					_stroke_last = _mouse_to_cell()
-					_erase_road_at(_stroke_last)
-				get_viewport().set_input_as_handled()
-				return
+			_stroke_last = _mouse_to_cell()
+			_paint_from = event.position
+			_painting = true
+			_first_tile = true
+			if not _touch:
+				_lay_first_tile(fn)
+		else:
+			if _painting and not event.canceled:
+				_lay_first_tile(fn)
+			_painting = false
+			_first_tile = false
+		get_viewport().set_input_as_handled()
+
+func _lay_first_tile(fn: Callable) -> void:
+	if _first_tile:
+		_first_tile = false
+		fn.call(_stroke_last)
+
+# Where the finger or cursor last was, from the events themselves: on a touch
+# screen there is no real cursor to ask.
+var _pointer: Vector2
+
+func _pointed_at() -> Vector2:
+	return get_canvas_transform().affine_inverse() * _pointer
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer = event.position
+	if _finger_input(event):
 		return
 
-	# ── Road paint mode ──────────────────────────────────────────────────────
+	if is_road_erase_mode:
+		_road_tool(event, _erase_road_at, cancel_road_erase_mode)
+		return
 	if is_road_mode:
-		if event is InputEventMouseMotion:
-			if _is_mouse_over_ui():
-				_road_painting = false  # stroke ends at the menu edge
-				return
-			update_hover()
-			if _road_painting:
-				_stroke(_paint_road_at)
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventMouseButton:
-			if _is_mouse_over_ui():
-				_road_painting = false
-				return
-			if event.button_index == MOUSE_BUTTON_RIGHT:
-				cancel_road_mode()
-				get_viewport().set_input_as_handled()
-				return
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				_road_painting = event.pressed
-				if event.pressed:
-					update_hover()
-					_stroke_last = _mouse_to_cell()
-					_paint_road_at(_stroke_last)
-				get_viewport().set_input_as_handled()
-				return
+		_road_tool(event, _paint_road_at, cancel_road_mode)
 		return
 
 	# Track mouse movement to confirm a drag once threshold is exceeded
@@ -237,10 +281,14 @@ func _input(event: InputEvent) -> void:
 
 	# ── Button released ──────────────────────────────────────────────────────
 	if not event.pressed:
+		if event.canceled:         # the system took the touch away (a call, a swipe from the edge)
+			_drop_everything()
+			return
 		# A tap (not a pan) during placement moves the ghost to the tapped spot
 		if event.button_index == MOUSE_BUTTON_LEFT and is_build_mode and _place_press != Vector2.INF:
 			if (event.position as Vector2).distance_to(_place_press) <= DRAG_THRESHOLD * 2.0:
 				hover_cell = _origin_under_mouse()
+				_set_down = true
 				SignalBus.placement_changed.emit(true)
 				queue_redraw()
 			_place_press = Vector2.INF
@@ -321,7 +369,7 @@ func _input(event: InputEvent) -> void:
 				drag_confirmed       = false
 				# Don't consume yet — wait to distinguish click from drag
 		else:
-			_landmark_press = (get_node("../Trees") as Scenery).landmark_under(get_global_mouse_position())
+			_landmark_press = (get_node("../Trees") as Scenery).landmark_under(_pointed_at())
 			_landmark_from = event.position
 			# Clicking empty ground dismisses any open panel (click-outside-to-close)
 			SignalBus.close_all_panels.emit()
@@ -331,7 +379,7 @@ func _input(event: InputEvent) -> void:
 func start_road_mode(road_type: String) -> void:
 	is_road_mode       = true
 	current_road_type  = road_type
-	_road_painting     = false
+	_painting          = false
 	SignalBus.build_mode_active = true
 	SignalBus.road_mode_started.emit()
 	queue_redraw()
@@ -340,14 +388,14 @@ func start_road_mode(road_type: String) -> void:
 func cancel_road_mode() -> void:
 	is_road_mode       = false
 	current_road_type  = ""
-	_road_painting     = false
+	_painting          = false
 	SignalBus.build_mode_active = false
 	SignalBus.road_mode_ended.emit()
 	queue_redraw()
 
 func start_road_erase_mode() -> void:
 	is_road_erase_mode          = true
-	_road_erasing               = false
+	_painting                   = false
 	SignalBus.build_mode_active = true
 	SignalBus.road_mode_started.emit()
 	queue_redraw()
@@ -361,7 +409,7 @@ func start_clear_mode() -> void:
 func cancel_road_erase_mode() -> void:
 	is_road_erase_mode          = false
 	is_clear_mode               = false
-	_road_erasing               = false
+	_painting                   = false
 	SignalBus.build_mode_active = false
 	SignalBus.road_mode_ended.emit()
 	queue_redraw()
@@ -428,6 +476,10 @@ func _paint_road_at(cell: Vector2i) -> void:
 # ── Drag helpers ──────────────────────────────────────────────────────────────
 
 func _commit_drag() -> void:
+	if _is_mouse_over_ui():
+		_reset_drag()      # let go over the build drawer: leave it where it was
+		return
+	update_hover()         # a quick flick can end before the next frame notices
 	var bsize      = drag_building.get_size()
 	var new_origin = hover_cell - drag_grab_offset
 
@@ -461,14 +513,14 @@ func _is_footprint_valid_for_drag(origin: Vector2i, size: Vector2i, except: Plac
 	for dx in range(size.x):
 		for dy in range(size.y):
 			var cell = origin + Vector2i(dx, dy)
-			if not is_buildable(cell.x, cell.y):
+			if not is_buildable(cell.x, cell.y) or _keeps_clear(cell):
 				return false
 			if grid.has(cell) and grid[cell] != except.id:
 				return false
 	return true
 
 func _mouse_to_cell() -> Vector2i:
-	return Iso.to_cell(get_global_mouse_position())
+	return Iso.to_cell(_pointed_at())
 
 # The building someone is pointing at: whichever picture is in front there (you
 # can tap a roof), or else the footprint under the cursor.
@@ -476,7 +528,7 @@ var _landmark_press: Landmark = null
 var _landmark_from: Vector2
 
 func building_under_mouse() -> PlacedBuilding:
-	var at := get_global_mouse_position()
+	var at := _pointed_at()
 	var best: BuildingNode = null
 	for n in get_node("../Buildings").get_children():
 		if n is BuildingNode and not n.is_queued_for_deletion() and (best == null or n.position.y > best.position.y) and n.covers(at):
@@ -487,7 +539,7 @@ func building_under_mouse() -> PlacedBuilding:
 	return BuildingManager.get_building_by_id(grid[c]) if grid.has(c) else null
 
 func _origin_under_mouse() -> Vector2i:
-	return Vector2i((Iso.to_grid(get_global_mouse_position()) - Vector2(building_size) * 0.5).round())
+	return Vector2i((Iso.to_grid(_pointed_at()) - Vector2(building_size) * 0.5).round())
 
 # ── Placement ─────────────────────────────────────────────────────────────────
 
@@ -505,6 +557,7 @@ func start_placement(building_id: String, sprite_path: String = "") -> void:
 		var c := cam.get_screen_center_position()
 		hover_cell = Iso.to_cell(c) - building_size / 2
 	_place_press = Vector2.INF
+	_set_down = false
 	SignalBus.placement_changed.emit(true)
 	queue_redraw()
 	print("[BuildGrid] Placement started: %s (%dx%d)" % [building_id, building_size.x, building_size.y])
@@ -558,9 +611,15 @@ func _joins_road_network(cell: Vector2i) -> bool:
 # Buildings can go on any grass. Road access isn't required — but without a
 # road their workers walk over the grass and are unhappy about it (NPCMovement).
 func _commit_placement() -> void:
+	var why: String = BuildingManager.get_build_blocker(pending_building_id)
+	if why != "":
+		AudioManager.play("error")
+		SignalBus.show_notification_timed.emit(why, 2.5)
+		return             # keep the ghost up: they may sell something and try again
 	var placed = BuildingManager.place_building(pending_building_id, hover_cell, pending_sprite_path)
 	if placed:
 		occupy_cells(hover_cell, building_size, placed.id)
+		get_node("../World")._mark(hover_cell, building_size)   # the build grid shows it as taken
 		print("[BuildGrid] Committed %s (%s) at %s" % [pending_building_id, placed.id, hover_cell])
 	pending_building_id         = ""
 	pending_sprite_path         = ""
@@ -589,11 +648,15 @@ func update_hover() -> void:
 func is_buildable(x: int, y: int) -> bool:
 	return MapLayout.is_buildable(Vector2i(x, y))
 
+# Roads stay open, and so does the way in from the forest.
+func _keeps_clear(cell: Vector2i) -> bool:
+	return RoadManager.is_road(cell) or cell == MapLayout.ENTRANCE
+
 func is_footprint_valid(origin: Vector2i, size: Vector2i) -> bool:
 	for dx in range(size.x):
 		for dy in range(size.y):
 			var cell = origin + Vector2i(dx, dy)
-			if not is_buildable(cell.x, cell.y):
+			if not is_buildable(cell.x, cell.y) or _keeps_clear(cell):
 				return false
 			if grid.has(cell):
 				return false

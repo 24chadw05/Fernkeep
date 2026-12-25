@@ -85,6 +85,7 @@ func unlock_dish(dish_id: String) -> void:
 	if dish_id in unlocked_dishes or DataManager.get_dish(dish_id).is_empty():
 		return
 	unlocked_dishes.append(dish_id)
+	ProgressionManager.reward_xp("dish_unlocked")
 	SignalBus.show_notification.emit("New recipe learned: %s!" % DataManager.get_dish(dish_id).get("name", dish_id))
 	emit_signal("recipes_updated")
 
@@ -248,8 +249,11 @@ func _finish_craft() -> void:
 		_apply_permanent_effect(effect)
 	else:
 		add_timed_effect("potion:" + potion_id, str(potion.get("name", potion_id)), effect,
-			float(potion.get("duration_minutes", 10.0)) * 60.0, bool(potion.get("stackable", true)))
-		active_effects[-1]["potion_id"] = potion_id
+			float(potion.get("duration_minutes", 10.0)) * 60.0 * (1.0 + CitizenManager.trait_effect("potion_duration_bonus")),
+			bool(potion.get("stackable", true)))
+		for e in active_effects:
+			if e["id"] == "potion:" + potion_id:
+				e["potion_id"] = potion_id
 	SignalBus.show_notification.emit("%s is ready! %s" % [potion.get("name", potion_id), potion.get("description", "")])
 	emit_signal("potion_crafted", potion_id)
 	emit_signal("effects_changed")
@@ -267,6 +271,9 @@ func _apply_permanent_effect(effect: Dictionary) -> void:
 # (all food buffs; any potion with "stackable": false in recipes.json) never
 # pile up: re-applying the same id refreshes its timer, and for each stat only
 # the strongest non-stacking effect counts. Totals = sum(stacking) + max(rest).
+# A second dose of the same potion never makes it stronger, only longer, up to
+# MAX_DOSES in all.
+const MAX_DOSES := 3.0
 
 # Quest rewards, festival bonuses — stacking, like potions always were.
 func add_temp_effect(display_name: String, effect: Dictionary, duration_seconds: float) -> void:
@@ -274,11 +281,12 @@ func add_temp_effect(display_name: String, effect: Dictionary, duration_seconds:
 
 func add_timed_effect(id: String, display_name: String, effect: Dictionary,
 		duration_seconds: float, stacks: bool = true) -> void:
-	if not stacks and id != "":
+	if id != "":
 		for e in active_effects:
 			if e.get("id", "") == id:
-				# Same buff again: take the longer of the two timers, never add.
-				e["remaining"] = maxf(float(e["remaining"]), duration_seconds)
+				var left := float(e["remaining"])
+				e["remaining"] = minf(left + duration_seconds, maxf(left, duration_seconds * MAX_DOSES)) if stacks \
+					else maxf(left, duration_seconds)
 				e["effect"] = effect.duplicate()
 				emit_signal("effects_changed")
 				return
@@ -307,6 +315,8 @@ const EFFECT_LABELS: Dictionary = {
 	"arrival_quality_bonus":   ["+%s wealth for new arrivals", false],
 	"market_sell_bonus":       ["+%s%% market sell prices", true],
 	"xp_gain_bonus":           ["+%s%% XP", true],
+	"build_discount":          ["building costs %s%% less", true],
+	"rare_npc_chance_bonus":   ["+%s%% chance of a rare arrival", true],
 }
 
 func describe_effect(effect: Dictionary) -> String:
@@ -335,10 +345,17 @@ func _sum_effect(key: String) -> float:
 		else:
 			strongest = maxf(strongest, v)
 	# furnished rooms and the town's founding story add their own, for good
-	return total + strongest + InteriorManager.town_effect(key) + PrestigeManager.perk(key)
+	# and so do the people who live here
+	return total + strongest + InteriorManager.town_effect(key) + PrestigeManager.perk(key) + CitizenManager.trait_effect(key)
 
 func get_income_multiplier() -> float:
 	return 1.0 + _sum_effect("income_bonus")
+
+func get_build_discount() -> float:
+	return _sum_effect("build_discount")
+
+func get_rare_arrival_bonus() -> float:
+	return _sum_effect("rare_npc_chance_bonus")
 
 func get_xp_multiplier() -> float:
 	return 1.0 + _sum_effect("xp_gain_bonus")

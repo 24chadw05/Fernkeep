@@ -71,13 +71,15 @@ func rebaseline_wages(building: PlacedBuilding) -> void:
 			raised += 1
 		# Move the raise cap up with the new baseline, or a long-serving worker
 		# would be stuck at 2.5x a wage set when the building was a shack.
-		npc.base_daily_wage = maxf(npc.base_daily_wage, npc.daily_wage)
+		if npc.daily_wage > npc.base_daily_wage:
+			npc.base_daily_wage = npc.daily_wage
+			npc.wage_pressure = 0.0   # part of the going rate now
 		npc.recalculate_pay_happiness(fair)
 		update_daily_payment(npc)
 	if raised > 0:
 		SignalBus.show_notification.emit(
-			"%s pays better now — %d worker(s) moved up to the new rate." % [
-				building.get_display_name(), raised
+			"%s pays better now — %s moved up to the new rate." % [
+				building.get_display_name(), UIKit.plural(raised, "worker")
 			]
 		)
 
@@ -116,6 +118,10 @@ func accept_arrival(npc: NPC) -> void:
 	emit_signal("citizen_arrived", npc)
 	emit_signal("housing_updated")
 	ProgressionManager.reward_xp("npc_arrived")
+	if npc.is_special_skill:
+		var fame := float(DataManager.get_citizen_skill(npc.good_skill).get("effects", {}).get("reputation_on_arrival", 0.0))
+		if fame > 0.0:
+			ReputationManager.add_reputation(fame, "%s settled here" % npc.get_full_name())
 	EconomyManager.add_gold(npc.daily_payment, "Arrival deposit from " + npc.get_full_name())
 	print("[CitizenManager] Accepted: %s (house: %s)" % [npc.get_full_name(), npc.house_building_id])
 
@@ -132,16 +138,19 @@ func assign_to_building(npc_id: String, building_instance_id: String) -> bool:
 	var building = BuildingManager.get_building_by_id(building_instance_id)
 	if not npc or not building:
 		return false
-	if npc.is_employed and npc.job_building_id != building_instance_id:
-		unassign_from_building(npc_id)
+	if npc.is_employed and npc.job_building_id == building_instance_id:
+		return true
 	if not building.can_add_staff():
 		print("[CitizenManager] No staff slots available in %s" % building.building_id)
-		return false
+		return false      # and they keep the job they have
+	if npc.is_employed:
+		unassign_from_building(npc_id)
 
 	building.add_staff(npc_id)
 	npc.assigned_job = building.building_id
 	npc.job_building_id = building_instance_id
 	npc.is_employed = true
+	npc.wage_pressure = 0.0
 	npc.job_fit_bonus = _calculate_job_fit(npc, building)
 	var fair_wage = get_fair_wage(npc)
 	if building.building_id == "guild_hall":
@@ -175,6 +184,7 @@ func unassign_from_building(npc_id: String) -> void:
 	npc.job_building_id = ""
 	npc.is_employed = false
 	npc.job_fit_bonus = 0.0
+	npc.pay_happiness = 0.0
 	npc.calculate_happiness()
 	update_daily_payment(npc)
 
@@ -238,7 +248,7 @@ func get_daily_food_cost(npc: NPC) -> float:
 # food → rent, so rent is the last thing to lapse. last_ledger + happiness set.
 func _run_daily_ledger(c: NPC, market_exists: bool) -> void:
 	var ledger := {"income": 0.0, "rent": 0.0, "tax": 0.0, "food": 0.0,
-		"kids": 0.0, "hobby": 0.0, "skipped": []}
+		"kids": 0.0, "hobby": 0.0, "skipped": [], "employed": c.is_employed}
 
 	# Income — the citizen is only paid if the treasury can actually cover it
 	if c.is_employed and c.daily_wage > 0.0:
@@ -378,6 +388,7 @@ func calculate_city_happiness() -> float:
 	return avg
 
 func on_new_day() -> void:
+	house_homeless()
 	var housing_full = (get_available_housing_count() == 0 and citizens.size() > 0)
 	amenity_score = calculate_amenity_score()
 	var market_exists = BuildingManager.has_building_type("market")
@@ -386,8 +397,9 @@ func on_new_day() -> void:
 		c.days_in_town += 1
 		c.treat_days = maxi(c.treat_days - 1, 0)
 		_run_daily_ledger(c, market_exists)
-		# Keep pay_happiness current after any wage pressure changes
-		if c.is_employed:
+		# Keep pay_happiness current after any wage pressure changes. The
+		# Taskmaster has no wage to judge: they live off their cut.
+		if c.is_employed and c.assigned_job != "guild_hall":
 			c.recalculate_pay_happiness(get_fair_wage(c))
 
 	# Demand raises when housing is full (capped at +15% above base)
@@ -397,7 +409,9 @@ func on_new_day() -> void:
 			if c.is_employed and c.base_daily_wage > 0.0:
 				var cap = c.base_daily_wage * 1.15
 				if c.daily_wage < cap:
+					var was: float = c.daily_wage
 					c.daily_wage = min(c.daily_wage * 1.05, cap)
+					c.wage_pressure += c.daily_wage - was
 					raised_count += 1
 		if raised_count > 0:
 			SignalBus.show_notification.emit("No open housing! %d workers demanded a raise." % raised_count)
@@ -434,6 +448,30 @@ func unassign_housing(npc_id: String) -> void:
 	npc.calculate_happiness()
 	emit_signal("housing_updated")
 
+# Anyone without a home moves into the first free bed: after a house is built or
+# upgraded, and every morning.
+func house_homeless() -> void:
+	var moved: Array = []
+	for c in citizens:
+		if c.house_building_id != "" and BuildingManager.get_building_by_id(c.house_building_id) != null:
+			continue
+		var house = _get_first_available_house()
+		if house == null:
+			break
+		house.add_resident(c.id)
+		c.house_building_id = house.id
+		c.calculate_happiness()
+		moved.append(c)
+	if moved.is_empty():
+		return
+	emit_signal("housing_updated")
+	SignalBus.show_notification.emit("%s moved into a home." % (
+		moved[0].get_full_name() if moved.size() == 1 else "%d people" % moved.size()))
+
+# How many more people the Town Hall can look after.
+func get_room_in_town() -> int:
+	return maxi(0, BuildingManager.get_total_citizen_cap() - citizens.size())
+
 func get_available_housing_count() -> int:
 	var total_cap = 0
 	var occupied = 0
@@ -454,6 +492,20 @@ func get_citizen_by_id(npc_id: String) -> NPC:
 		if c.id == npc_id:
 			return c
 	return null
+
+# What the rare talents (and the odd flaw) of the people living here do for the
+# whole town. Each counts once, however many share it.
+func trait_effect(key: String) -> float:
+	var total := 0.0
+	var seen := {}
+	for c in citizens:
+		if c.is_special_skill and not seen.has(c.good_skill):
+			seen[c.good_skill] = true
+			total += float(DataManager.get_citizen_skill(c.good_skill).get("effects", {}).get(key, 0.0))
+		if c.bad_skill != "" and not seen.has(c.bad_skill):
+			seen[c.bad_skill] = true
+			total += float(DataManager.get_bad_skill(c.bad_skill).get("effects", {}).get(key, 0.0))
+	return total
 
 func get_unassigned_citizens() -> Array:
 	return citizens.filter(func(c): return not c.is_employed)
@@ -496,7 +548,7 @@ func _generate_random_npc() -> NPC:
 	# Skills
 	var special_chance: float = float(weights.get("special_skill_chance", 0.03))
 	# Demand also raises special skill chance (up to +5% at max demand)
-	special_chance += (demand_score / 100.0) * 0.05
+	special_chance += (demand_score / 100.0) * 0.05 + RecipeManager.get_rare_arrival_bonus()
 	var job_skill_ids = DataManager.get_all_job_skill_ids()
 	var special_skill_ids = DataManager.get_all_special_skill_ids()
 	var bad_skill_ids = DataManager.get_all_bad_skill_ids()
@@ -577,9 +629,13 @@ func update_demand_score() -> void:
 func reset_wage_pressure() -> void:
 	var reset_count = 0
 	for c in citizens:
-		if c.is_employed and c.daily_wage > c.base_daily_wage:
-			c.daily_wage = c.base_daily_wage
+		# Only what the housing shortage added: raises the player gave stay.
+		if c.is_employed and c.wage_pressure > 0.0:
+			c.daily_wage = maxf(c.daily_wage - c.wage_pressure, c.base_daily_wage)
+			c.recalculate_pay_happiness(get_fair_wage(c))
+			update_daily_payment(c)
 			reset_count += 1
+		c.wage_pressure = 0.0
 	if reset_count > 0:
 		SignalBus.show_notification.emit("New housing built — wages returned to normal.")
 		print("[CitizenManager] Wage pressure reset for %d citizens." % reset_count)

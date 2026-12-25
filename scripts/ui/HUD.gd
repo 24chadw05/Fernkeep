@@ -71,7 +71,12 @@ func _ready() -> void:
 	ResourceManager.resource_changed.connect(_on_resource_changed)
 	CitizenManager.city_happiness_updated.connect(_update_mood)
 	CitizenManager.citizen_arrived.connect(func(_n): _update_people())
+	CitizenManager.citizen_arrived.connect(func(_n): _ask_mood())
+	CitizenManager.citizen_assigned.connect(func(_n, _b): _ask_mood())
+	CitizenManager.housing_updated.connect(_ask_mood)
 	CitizenManager.arrival_queue_changed.connect(_update_badges)
+	CaravanManager.deals_changed.connect(_update_events)
+	EconomyManager.earnings_collected.connect(func(amount): _on_day_settled(0.0, 0.0, amount))
 	BuildingManager.building_placed.connect(func(_b): _update_people(); _update_dock())
 	BuildingManager.building_removed.connect(func(_b): _update_people(); _update_dock())
 	BuildingManager.building_upgraded.connect(func(_b): _update_people())
@@ -87,6 +92,7 @@ func _ready() -> void:
 	RecipeManager.effects_changed.connect(_update_buffs)
 	FestivalManager.festival_state_changed.connect(_update_events)
 	CaravanManager.caravan_arrived.connect(func(_n, _d): _update_events())
+	CaravanManager.caravan_restored.connect(_update_events)
 	CaravanManager.caravan_departed.connect(_update_events)
 	SignalBus.road_mode_started.connect(_on_road_mode)
 	SignalBus.road_mode_ended.connect(_on_road_mode)
@@ -638,11 +644,11 @@ func _show_next_toast() -> void:
 # ── values ───────────────────────────────────────────────────────────────────
 
 func _refresh_all() -> void:
+	_update_mood(CitizenManager.calculate_city_happiness())
 	_update_gold()
 	_on_resource_changed("wood", ResourceManager.get_amount("wood"))
 	_on_resource_changed("stone", ResourceManager.get_amount("stone"))
 	_update_people()
-	_update_mood(CitizenManager.calculate_city_happiness())
 	_update_fame()
 	_update_level()
 	_update_day()
@@ -670,13 +676,20 @@ func _set_value(id: String, v: float) -> void:
 
 func _update_gold() -> void:
 	_set_value("gold", floorf(EconomyManager.gold))
-	var ipm := 0.0
-	for b in BuildingManager.placed_buildings:
-		if b.is_active:
-			ipm += BuildingManager.get_live_income_per_minute(b)
-	ipm *= RecipeManager.get_income_multiplier() * TimeManager.get_income_multiplier() * PrestigeManager.get_income_multiplier()
-	_chips["gold"].sub.text = "+%s a day" % UIKit.num(ipm)
+	var p := KitLedger.projection(_happiness)      # the Ledger's "Profit a day"
+	_chips["gold"].sub.text = "%s a day" % UIKit.signed(p.income - p.wages)
 	_chips["gold"].box.tooltip_text = "%s held until payday, when wages are paid and the rest is yours." % UIKit.num(EconomyManager.pending_revenue)
+
+# Someone moved in, found work or lost it: ask how the town feels, once per frame.
+var _asking := false
+func _ask_mood() -> void:
+	if _asking:
+		return
+	_asking = true
+	await get_tree().process_frame
+	_asking = false
+	CitizenManager.calculate_city_happiness()
+	_update_gold()
 
 func _on_resource_changed(resource_id: String, amount: float) -> void:
 	if _chips.has(resource_id):
@@ -690,7 +703,9 @@ func _update_people() -> void:
 
 # Fed by CitizenManager.city_happiness_updated — never recalculate in here:
 # recalculating emits that signal, which would call straight back in.
+var _happiness := 100.0
 func _update_mood(h: float) -> void:
+	_happiness = h
 	_chips["mood"].label.text = "%d%%" % roundi(h)
 	(_chips["mood"].box.get_child(0).get_child(0) as TextureRect).texture = UIKit.icon(UIKit.mood(h))
 	_chips["mood"].label.add_theme_color_override("font_color", UIKit.CREAM_GREEN if h >= 70 else (UIKit.CREAM_GOLD if h >= 40 else UIKit.CREAM_RED))

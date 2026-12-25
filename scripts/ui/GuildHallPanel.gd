@@ -13,7 +13,6 @@ func _ready() -> void:
 	make_window("Guild Hall", Vector2(1480, 900), "blue", "guild")
 	SignalBus.open_guild_hall_panel.connect(show_panel)
 	GuildHallManager.board_changed.connect(refresh_if_open)
-	ResourceManager.resource_changed.connect(refresh_if_open)
 	_scroll = UIKit.scroll(true)
 	win.body.add_child(_scroll)
 	_row = UIKit.hbox(14)
@@ -28,6 +27,19 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible and _timer and is_instance_valid(_timer):
 		_timer.text = "New contracts in %s" % UIKit.clock(GuildHallManager.time_left)
+	# Goods trickle in every second. Redraw only when a notice would look different,
+	# and never under a finger that's already pressing a button.
+	if visible and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _stock() != _stock_shown:
+		refresh_if_open()
+
+var _stock_shown := ""
+
+func _stock() -> String:
+	var s := ""
+	for q in GuildHallManager.board:
+		for r in q["requests"]:
+			s += "%d," % mini(int(ResourceManager.get_amount(r["res"])), int(r["qty"]))
+	return s
 
 func show_panel(building: PlacedBuilding = null) -> void:
 	if building != null:
@@ -35,6 +47,7 @@ func show_panel(building: PlacedBuilding = null) -> void:
 	open_panel()
 
 func _refresh() -> void:
+	_stock_shown = _stock()
 	var hall = current_building if current_building else GuildHallManager.get_guild_hall()
 	UIKit.clear(win.header)
 	var head := UIKit.hbox(14)

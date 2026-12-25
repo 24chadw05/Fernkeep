@@ -55,7 +55,8 @@ func _ready() -> void:
 	v.add_child(_text)
 	_buttons = UIKit.hbox(12)
 	v.add_child(_buttons)
-	_buttons.add_child(UIKit.button("Skip the tutorial", "ghost", func(): TutorialManager.skip(), "", Vector2(200, 64)))
+	_skip_btn = UIKit.button(SKIP, "ghost", _on_skip, "", Vector2(260, 64))
+	_buttons.add_child(_skip_btn)
 	_buttons.add_child(UIKit.spacer())
 	_next_btn = UIKit.button("Next", "green", func(): TutorialManager.advance(), "", Vector2(240, 72))
 	_buttons.add_child(_next_btn)
@@ -69,6 +70,26 @@ func _ready() -> void:
 		_show_step(TutorialManager.step)
 	else:
 		_hide()
+
+# Asks once more: on a phone a stray tap can land here.
+const SKIP := "Skip the tutorial"
+var _skip_btn: Button
+func _on_skip() -> void:
+	if _skip_btn.text != SKIP:
+		TutorialManager.skip()
+		return
+	_skip_btn.text = "Tap again to skip"
+	await get_tree().create_timer(3.0).timeout
+	_skip_btn.text = SKIP
+
+# With a building or a road in hand the map has to be clear. On a small screen the
+# build drawer needs the room as well.
+func _building() -> bool:
+	var grid := get_node_or_null("/root/Node2D/BuildGrid")
+	if grid and (grid.is_build_mode or grid.is_road_mode or grid.is_road_erase_mode):
+		return true
+	var drawer := get_node_or_null("/root/Node2D/CanvasLayer/BuildMenu") as Control
+	return drawer != null and drawer.visible and get_viewport().get_visible_rect().size.y <= 900.0
 
 func _show_step(index: int) -> void:
 	var s: Dictionary = TutorialManager.STEPS[index]
@@ -100,15 +121,17 @@ func _hide() -> void:
 	_target = null
 
 func _process(_delta: float) -> void:
+	visible = not SaveManager.at_title
 	if _card.visible:
 		# With a window open only the heading stays, tucked into the top corner,
 		# so the coach never covers what the step asks you to use.
-		var busy := UIManager.window_open()
+		var window := UIManager.window_open()
+		var busy := window or _building()
 		if _text.visible == busy:
 			_text.visible = not busy
 			_buttons.visible = not busy
 			_card.reset_size()
-		_card.offset_top = UIManager.safe_insets().y + (4.0 if busy else 158.0)
+		_card.offset_top = UIManager.safe_insets().y + (4.0 if window else (112.0 if busy else 158.0))
 		_card.offset_bottom = _card.offset_top
 		var side := 0.0 if busy else 0.5       # top left then, clear of the window's title
 		if _card.anchor_left != side:

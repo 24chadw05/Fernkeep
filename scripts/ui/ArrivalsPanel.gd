@@ -14,6 +14,7 @@ func _refresh() -> void:
 	UIKit.clear(list)
 	var pending: Array = CitizenManager.pending_arrivals
 	var beds: int = CitizenManager.get_available_housing_count()
+	var room: int = CitizenManager.get_room_in_town()
 
 	var bar := UIKit.hbox(10)
 	bar.add_child(UIKit.chip("people", "%d waiting" % pending.size()))
@@ -25,15 +26,17 @@ func _refresh() -> void:
 			else "Every bed is taken. Build or upgrade a house to make room."
 		var row := UIKit.hbox(12)
 		row.add_child(UIKit.note(why, "red", "warn"))
-		row.add_child(UIKit.button("Build", "gold", func(): close_panel(); SignalBus.open_build_menu.emit(), "build", Vector2(140, 66)))
+		row.add_child(UIKit.button("Build", "gold", func(): close_panel(); get_node("../BuildMenu").show_tab("buildings"), "build", Vector2(140, 66)))
 		win.header.add_child(row)
+	elif room <= 0 and not pending.is_empty():
+		win.header.add_child(UIKit.note("Your Town Hall can look after %s. Upgrade it to welcome more." % UIKit.plural(BuildingManager.get_total_citizen_cap(), "citizen"), "red", "warn"))
 
 	if pending.is_empty():
 		list.add_child(UIKit.empty_state("house", "No one at the gates",
 			"Travellers come as word of your town spreads. Good work, happy people and free beds all bring more."))
 		return
 	for npc in pending:
-		list.add_child(_card(npc, beds > 0))
+		list.add_child(_card(npc, beds > 0 and room > 0))
 
 func _card(npc: NPC, can_accept: bool) -> Control:
 	var card := UIKit.card("CardOn" if npc.is_special_skill else "")
@@ -63,7 +66,7 @@ func _card(npc: NPC, can_accept: bool) -> Control:
 	var buttons := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
 	var accept := UIKit.button("Welcome", "green", func(): CitizenManager.accept_arrival(npc), "", Vector2(176, 70))
 	accept.disabled = not can_accept
-	accept.tooltip_text = "" if can_accept else "No free beds"
+	accept.tooltip_text = "" if can_accept else "No room yet"
 	buttons.add_child(accept)
 	buttons.add_child(UIKit.button("Turn away", "paper", func(): CitizenManager.decline_arrival(npc), "", Vector2(176, 62)))
 	row.add_child(buttons)

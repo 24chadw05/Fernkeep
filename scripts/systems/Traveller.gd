@@ -26,6 +26,8 @@ var _dwell: float = 0.0
 var _went_off_road: bool = false
 var _last_cell: Vector2i = Vector2i(-99999, -99999)
 var _destination_name: String = "town"
+var _dest: PlacedBuilding = null
+var _map_version := -1
 
 func setup(type: String = "") -> void:
 	traveller_type = type
@@ -45,9 +47,10 @@ func _plan_arrival() -> void:
 		return b.building_id in PUBLIC_BUILDINGS and b.level >= 1
 	)
 	if not options.is_empty():
-		var b: PlacedBuilding = options[randi() % options.size()]
-		dest_cell = MapManager.door_cell(b)
-		_destination_name = b.get_display_name()
+		_dest = options[randi() % options.size()]
+		dest_cell = MapManager.door_cell(_dest)
+		_destination_name = _dest.get_display_name()
+	_map_version = MapManager.version
 	_path = MapManager.find_path(MapLayout.forest_gate(), dest_cell)
 	if _path.is_empty():
 		queue_free()   # can't get anywhere — don't strand a carriage in the woods
@@ -71,17 +74,36 @@ func _process(delta: float) -> void:
 			_dwell -= delta
 			if _dwell <= 0.0:
 				create_tween().tween_property(self, "modulate:a", 1.0, 0.3)
-				_path = MapManager.find_path(cell(), MapLayout.forest_gate())
-				_went_off_road = false
-				leg = Leg.LEAVING
-				if _path.is_empty():
-					queue_free()
+				_head_home()
 		Leg.LEAVING:
 			if _walk(delta):
 				queue_free()               # back into the woods
 
+func _head_home() -> void:
+	leg = Leg.LEAVING
+	_went_off_road = false
+	_map_version = MapManager.version
+	_path = MapManager.find_path(MapManager.nearest_open(cell()), MapLayout.forest_gate())
+	if _path.is_empty():
+		queue_free()
+
+# The town changed around them: go round it, or turn for home if the place they
+# came to see is gone or out of reach.
+func _look_again() -> void:
+	_map_version = MapManager.version
+	if not MapManager.is_open(cell()):
+		place_cell(MapManager.nearest_open(cell()))
+	if leg == Leg.ARRIVING and _dest and BuildingManager.get_building_by_id(_dest.id) != null:
+		_path = MapManager.find_path(cell(), MapManager.door_cell(_dest))
+		if not _path.is_empty():
+			return
+	_head_home()
+
 # Steps along _path; true once it's been walked to the end.
 func _walk(delta: float) -> bool:
+	if _map_version != MapManager.version:
+		_look_again()
+		return false
 	if _path.is_empty():
 		return true
 	var next_cell: Vector2i = _path[0]

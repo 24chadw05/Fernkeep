@@ -46,7 +46,7 @@ func _ready() -> void:
 	m.shader = load("res://assets/shaders/sky.gdshader")
 	m.set_shader_parameter("noise", load("res://assets/world/noise.png"))
 	_sky.material = m
-	_sky.polygon = PackedVector2Array([Vector2(-9600, -5400), Vector2(9600, -5400), Vector2(9600, 6400), Vector2(-9600, 6400)])
+	_sky.polygon = PackedVector2Array([Vector2(-16000, -11000), Vector2(16000, -11000), Vector2(16000, 12000), Vector2(-16000, 12000)])
 	add_child(_sky)
 	_drift = _emitter()
 	_rain = _emitter()
@@ -64,7 +64,7 @@ func _ready() -> void:
 	_rain.scale_amount_max = 1.5
 	_rain.color = Color(0.85, 0.92, 1.0, 0.55)
 	TimeManager.new_season.connect(func(_s, _y): _apply_season(true))
-	SaveManager.game_loaded.connect(func(): _apply_season(false))
+	TimeManager.clock_set.connect(func(): _apply_season(false))
 	_apply_season.call_deferred(false)
 	refresh.call_deferred()
 

@@ -72,7 +72,7 @@ func _collect() -> void:
 	close_panel()
 	if _gold_target >= 1.0:
 		# Reuse the HUD's payday flourish so collecting lands on the purse.
-		EconomyManager.day_settled.emit(0.0, 0.0, _gold_target)
+		EconomyManager.earnings_collected.emit(_gold_target)
 
 func _duration(seconds: float) -> String:
 	var mins := int(seconds / 60.0)

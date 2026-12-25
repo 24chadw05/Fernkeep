@@ -66,6 +66,7 @@ func _ready() -> void:
 			_recolour_costs()
 	)
 	BuildingManager.building_placed.connect(func(_b): if visible: _build_content(true))
+	BuildingManager.building_removed.connect(func(_b): if visible: _build_content(true))
 	get_viewport().size_changed.connect(_place)
 
 	_box = Control.new()
@@ -176,7 +177,15 @@ func _cancel_build_modes() -> void:
 func _grid() -> Node:
 	return get_tree().get_root().get_node_or_null("Node2D/BuildGrid")
 
+# Opens the drawer (if it isn't) at one of its tabs.
+func show_tab(tab: String) -> void:
+	if not visible:
+		SignalBus.open_build_menu.emit()
+	_switch_tab(tab)
+
 func _switch_tab(tab: String) -> void:
+	if _sprite_panel:
+		_sprite_panel._slide_out()   # styles for a building you've moved on from
 	_current_tab = tab
 	UIKit.set_tab(_tabs, tab)
 	_scroll.scroll_horizontal = 0
@@ -270,7 +279,17 @@ func _make_building_card(id: String) -> Button:
 	if open:
 		var price := UIKit.price(cost, EconomyManager.can_afford(cost))
 		_prices.append({"chip": price, "cost": cost})
-		bits.append(price)
+		var res: Dictionary = DataManager.get_building_level_data(id, 1, 1).get("resource_cost", {})
+		if res.is_empty():
+			bits.append(price)
+		else:
+			var row := UIKit.hbox(6)
+			row.add_child(price)
+			for r in res:
+				var chip := UIKit.chip("item:" + str(r), str(int(res[r])), "plain")
+				_prices.append({"chip": chip, "res": r, "need": float(res[r])})
+				row.add_child(chip)
+			bits.append(row)
 	else:
 		why = _describe_unlock(unlock, id)
 	var size: Array = data.get("size", [1, 1])
@@ -330,7 +349,11 @@ func _recolour_costs() -> void:
 	for e in _prices:
 		var chip: PanelContainer = e["chip"]
 		if is_instance_valid(chip):
-			var tone: Array = UIKit.TONES["gold" if EconomyManager.can_afford(float(e["cost"])) else "red"]
+			var tone: Array
+			if e.has("res"):
+				tone = UIKit.TONES["plain" if ResourceManager.get_amount(e["res"]) >= float(e["need"]) else "red"]
+			else:
+				tone = UIKit.TONES["gold" if EconomyManager.can_afford(float(e["cost"])) else "red"]
 			chip.self_modulate = tone[0]
 			(chip.get_meta("label") as Label).add_theme_color_override("font_color", tone[1])
 

@@ -68,11 +68,16 @@ func _begin() -> void:
 		arriving = false
 		place_cell(MapLayout.forest_gate())
 		var home := _home()
-		if home:
-			_start_leg(home, Mode.TO_HOME)
-			if mode == Mode.TO_HOME:
-				_walking_in = true
-				return
+		if home and _start_leg(home, Mode.TO_HOME):
+			_walking_in = true
+			return
+		if MapManager.find_path(cell(), MapManager.nearest_open(MapLayout.ENTRANCE + Vector2i(0, 4))).is_empty():
+			# The trail is blocked: don't leave them standing in the forest.
+			_set_indoors(false)
+			place_cell(MapManager.door_cell(home) if home else MapManager.nearest_open(MapLayout.ENTRANCE + Vector2i(0, 4)))
+			mode = Mode.WANDER
+			_wander_target = grid_pos
+			return
 		# No home yet: just walk into town and look around.
 		mode = Mode.WANDER
 		_wander_target = Vector2(MapLayout.ENTRANCE) + Vector2(0.5, 4.5)
@@ -92,16 +97,22 @@ func _enter(new_mode: int, dwell: float) -> void:
 	_dwell = dwell
 	_set_indoors(new_mode == Mode.AT_HOME or new_mode == Mode.AT_WORK)
 
+var _indoors := false
+var _fade: Tween
+
 func _set_indoors(inside: bool) -> void:
-	if is_inside_tree() and visible == inside:
-		var tw := create_tween()
-		if inside:
-			tw.tween_property(self, "modulate:a", 0.0, 0.25)
-			tw.tween_callback(func(): visible = false)
-		else:
-			visible = true
-			modulate.a = 0.0
-			tw.tween_property(self, "modulate:a", 1.0, 0.25)
+	if not is_inside_tree() or _indoors == inside:
+		return
+	_indoors = inside
+	if _fade:
+		_fade.kill()      # or a half-done fade-out would hide them later, out on the street
+	_fade = create_tween()
+	if inside:
+		_fade.tween_property(self, "modulate:a", 0.0, 0.25)
+		_fade.tween_callback(func(): visible = false)
+	else:
+		visible = true
+		_fade.tween_property(self, "modulate:a", 1.0, 0.25)
 
 func _process(delta: float) -> void:
 	if npc_data == null:
@@ -111,13 +122,15 @@ func _process(delta: float) -> void:
 		name_label.visible = cam != null and cam.zoom.x > 0.85
 	# The citizen's life can change under us (hired, fired, moved house).
 	if mode == Mode.WANDER and _commutes():
-		_begin()
+		place_cell(MapManager.nearest_open(cell())) if not MapManager.is_open(cell()) else null
+		_start_leg(_work(), Mode.TO_WORK)      # off to the new job from where they stand
 		return
 	if mode != Mode.WANDER and not _commutes() and not _walking_in:
+		if not MapManager.is_open(cell()):
+			place_cell(MapManager.nearest_open(cell()))
 		_set_indoors(false)
 		_path.clear()
 		mode = Mode.WANDER
-		_snap_to_road()
 		_wander_target = grid_pos
 		return
 
@@ -135,19 +148,60 @@ func _process(delta: float) -> void:
 		Mode.WANDER:
 			_wander(delta)
 
-func _start_leg(dest: PlacedBuilding, leg_mode: int) -> void:
-	_path = MapManager.find_path(cell(), MapManager.door_cell(dest))
+# Set off for a building. False if there is no way there.
+func _start_leg(dest: PlacedBuilding, leg_mode: int) -> bool:
+	# Step out of the door as it is now: the building may have moved, or
+	# something may stand where they went in.
+	if mode == Mode.AT_HOME and _home():
+		place_cell(MapManager.door_cell(_home()))
+	elif mode == Mode.AT_WORK and _work():
+		place_cell(MapManager.door_cell(_work()))
+	_aim(dest)
 	_went_off_road = false
 	_last_cell = Vector2i(-99999, -99999)
 	if _path.is_empty():
 		# Walled in by buildings: no way there at all, never mind by road.
 		_finish_leg(true)
 		_enter(Mode.AT_HOME if leg_mode == Mode.TO_WORK else Mode.AT_WORK, 15.0)
-		return
+		return false
 	mode = leg_mode
 	_set_indoors(false)
+	return true
+
+var _dest: PlacedBuilding = null
+var _map_version := -1
+
+func _aim(dest: PlacedBuilding) -> void:
+	_dest = dest
+	_map_version = MapManager.version
+	_path = MapManager.find_path(cell(), MapManager.door_cell(dest))
+
+# The town changed around someone on their way: find a new way there, or give
+# up and slip indoors if there is none.
+func _look_again() -> bool:
+	var dest := _work() if mode == Mode.TO_WORK else _home()
+	if dest == _dest and _map_version == MapManager.version:
+		return true
+	if dest == null:
+		_walking_in = false
+		return false
+	if not MapManager.is_open(cell()):
+		place_cell(MapManager.nearest_open(cell()))
+	_aim(dest)
+	if _path.size() > 1:
+		_path.pop_front()     # already standing on the first
+	if not _path.is_empty():
+		return true
+	_finish_leg(true)
+	if _walking_in and not _commutes():
+		_walking_in = false
+	else:
+		_enter(Mode.AT_HOME, 15.0)
+	return false
 
 func _walk_path(delta: float) -> void:
+	if not _look_again():
+		return
 	if _path.is_empty():
 		_walking_in = false
 		_finish_leg(_went_off_road)
@@ -187,11 +241,13 @@ var _prev_cell := Vector2i(-99999, -99999)
 func _pick_wander_target() -> void:
 	var cur := cell()
 	if not RoadManager.is_road(cur):
+		# find the way back to a road, a cell at a time and round any buildings
 		var near = RoadManager.nearest_road_cell(cur)
-		_wander_target = grid_pos if near == null else Vector2(near) + Vector2(0.5, 0.5)
+		var way: Array = [] if near == null else MapManager.find_path(MapManager.nearest_open(cur), near)
+		_wander_target = Vector2(way[1] if way.size() > 1 else way[0]) + Vector2(0.5, 0.5) if not way.is_empty() else grid_pos
 		return
 	# keep going the same way rather than shuffling back and forth
-	var ways: Array = RoadManager.road_neighbours(cur)
+	var ways: Array = RoadManager.road_neighbours(cur).filter(MapManager.is_open)
 	if ways.size() > 1:
 		ways.erase(_prev_cell)
 	_prev_cell = cur

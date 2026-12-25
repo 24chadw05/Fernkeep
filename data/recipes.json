@@ -284,7 +284,7 @@
       "type": "dish",
       "tier": 3,
       "unlock": {
-        "quest_completed": "harvest_festival_quest",
+        "quest_completed": "seasonal_summer_harvest",
         "farm_level": 4
       },
       "tavern_tier_required": 3,
@@ -486,11 +486,11 @@
       ],
       "effect_type": "temporary",
       "effect": {
-        "build_speed_bonus": 0.25
+        "build_discount": 0.1
       },
       "duration_minutes": 8,
       "craft_time_seconds": 45,
-      "description": "A fizzy orange brew. Speeds up all construction by 25%."
+      "description": "A fizzy orange brew. Building and upgrading cost 10% less while it lasts."
     },
     "foragers_eye": {
       "id": "foragers_eye",
@@ -535,12 +535,13 @@
         "farm",
         "forage"
       ],
-      "effect_type": "permanent",
+      "effect_type": "temporary",
       "effect": {
-        "gold_cap_increase": 2000
+        "market_sell_bonus": 0.15
       },
+      "duration_minutes": 20,
       "craft_time_seconds": 120,
-      "description": "A permanent upgrade. Increases gold cap by 2,000."
+      "description": "Merchants find you oddly charming. The market pays 15% more."
     },
     "citizens_charm": {
       "id": "citizens_charm",
@@ -549,7 +550,7 @@
       "tier": 2,
       "unlock": {
         "magic_tower_level": 4,
-        "npc_quest": "enchanter_quest_1"
+        "npc_quest": "npc_chain_enchanter_2"
       },
       "magic_tower_tier_required": 2,
       "ingredients": {
@@ -624,7 +625,7 @@
       },
       "duration_minutes": 60,
       "craft_time_seconds": 300,
-      "description": "A legendary potion from an ancient recipe. Doubles farm output and raises all income."
+      "description": "A legendary potion from an ancient recipe. Half as much again from every farm, and 20% more income."
     },
     "city_blessing": {
       "id": "city_blessing",

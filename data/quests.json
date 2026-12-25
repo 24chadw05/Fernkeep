@@ -674,18 +674,13 @@
           "level": 7
         }
       },
-      "description": "The guild has dispatched its first expedition. Wait for them to return.",
+      "description": "The guild has heard good things about your people. Show them how your town handles the notices on the tavern wall.",
       "objectives": [
         {
-          "id": "dispatch_expedition",
-          "type": "dispatch_expedition",
-          "description": "Dispatch an expedition from the guild hall."
-        },
-        {
-          "id": "await_return",
-          "type": "wait",
-          "duration_days": 3,
-          "description": "Wait 3 in-game days for the expedition to return."
+          "id": "expeditions",
+          "type": "adventure",
+          "count": 2,
+          "description": "Finish 2 tavern quests."
         }
       ],
       "rewards": {

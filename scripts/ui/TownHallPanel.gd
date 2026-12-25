@@ -103,7 +103,7 @@ func _tasks(p: Dictionary) -> Array:
 	var waiting: int = CitizenManager.get_pending_count()
 	var beds: int = CitizenManager.get_available_housing_count()
 	if p.homeless > 0:
-		out.append(["house", "%s sleeping rough" % UIKit.plural(p.homeless, "citizen"), "They're miserable and pay no rent.", "Build homes", func(): SignalBus.open_build_menu.emit()])
+		out.append(["house", "%s sleeping rough" % UIKit.plural(p.homeless, "citizen"), "They're miserable and pay no rent.", "Build homes", func(): get_node("../BuildMenu").show_tab("buildings")])
 	if waiting > 0:
 		out.append(["people", "%s at the gates" % UIKit.plural(waiting, "traveller"), ("There %s for them." % ("is a bed" if beds == 1 else "are beds")) if beds > 0 else "There's no bed free for them yet.", "Meet them", func(): SignalBus.open_arrivals_panel.emit()])
 	if p.jobless > 0:
@@ -113,7 +113,7 @@ func _tasks(p: Dictionary) -> Array:
 		if b.building_id != "trade_port" and b.get_data().get("category", "") != "decor" and not MapManager.has_road_access(b):
 			cut_off += 1
 	if cut_off > 0:
-		out.append(["road", "%s without a road" % UIKit.plural(cut_off, "building"), "People cross the grass to reach them, and hate it.", "Build roads", func(): SignalBus.open_build_menu.emit()])
+		out.append(["road", "%s without a road" % UIKit.plural(cut_off, "building"), "People cross the grass to reach them, and hate it.", "Build roads", func(): get_node("../BuildMenu").show_tab("roads")])
 	if FestivalManager.can_host():
 		out.append(["festival", UIKit.clean(FestivalManager.current_festival_name()), "You have everything you need to host it.", "Look", func(): SignalBus.open_festival_panel.emit()])
 	return out

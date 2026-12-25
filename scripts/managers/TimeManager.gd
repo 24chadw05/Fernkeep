@@ -12,6 +12,7 @@ var day_timer: float = 0.0
 signal new_day(day: int, season: String, year: int)
 signal new_season(season: String, year: int)
 signal new_year(year: int)
+signal clock_set()   # the date jumped: a load, or a new town
 
 func _process(delta: float) -> void:
 	day_timer += delta
@@ -74,3 +75,4 @@ func from_dict(data: Dictionary) -> void:
 	current_season_index = int(data.get("current_season_index", 0))
 	current_year = int(data.get("current_year", 1))
 	day_timer = float(data.get("day_timer", 0.0))
+	clock_set.emit()

@@ -26,16 +26,21 @@ func _notification(what: int) -> void:
 			get_tree().quit()
 		NOTIFICATION_APPLICATION_PAUSED:
 			SaveManager.save()
-			_paused_at = int(Time.get_unix_time_from_system())
+			# On the title the town hasn't started yet; Continue credits the
+			# whole time away in one go.
+			if not SaveManager.at_title:
+				_paused_at = int(Time.get_unix_time_from_system())
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
-			SaveManager.save(-1, true)
+			# A phone may never give another chance; a desktop will, on closing.
+			if SaveManager.settings.get("autosave", true) or OS.has_feature("mobile"):
+				SaveManager.save(-1, true)
 		NOTIFICATION_APPLICATION_RESUMED:
 			# A suspended app runs no ticks, so without this a player who puts the
 			# phone down for an hour and comes back (without the OS killing the
 			# app) would earn nothing — the GDD's "your city keeps earning".
-			if _paused_at > 0:
+			if _paused_at > 0 and not SaveManager.at_title:
 				_calculate_offline_earnings(_paused_at)
-				_paused_at = 0
+			_paused_at = 0
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)  # intercept quit so we can auto-save first
@@ -46,6 +51,7 @@ func _ready() -> void:
 	BuildingManager.connect("building_placed", _on_building_placed)
 	BuildingManager.connect("building_removed", _on_building_removed)
 	BuildingManager.connect("building_upgraded", _on_building_upgraded)
+	TimeManager.new_season.connect(_on_new_season)
 	CitizenManager.connect("citizen_arrived", _on_citizen_arrived)
 	CitizenManager.connect("city_happiness_updated", func(h): city_happiness = h)
 	RoadManager.connect("road_painted", _on_road_painted)
@@ -83,7 +89,13 @@ func _ready() -> void:
 	_start_fresh()
 	var from_old_map: bool = SaveManager.rejected_old_save
 	SaveManager.rejected_old_save = false
+	var unreadable: bool = SaveManager.unreadable_save
+	SaveManager.unreadable_save = false
 	_enter(func():
+		if unreadable:
+			SignalBus.show_notification_timed.emit(
+				"This town's save could not be read, so a new town has been founded. (The damaged files were kept.)", 6.0)
+			await get_tree().create_timer(6.5).timeout
 		if from_old_map:
 			SignalBus.show_notification_timed.emit(
 				"That city was built on the old map, which no longer exists — a new town has been founded. (Your old save was kept as a backup.)", 6.0)
@@ -100,14 +112,16 @@ func _enter(begin: Callable, unfounded: bool = false) -> void:
 		return
 	SaveManager.title_seen = true
 	SaveManager.at_title = true
-	TimeManager.set_process(false)
+	_run_town(false)
 	var hud := get_node("CanvasLayer/HUD") as CanvasLayer   # its own layer, not a Control
 	hud.visible = false
 	var step_in := func():
+		if title._leaving:
+			return              # a double-click: already on the way in
 		title.dismiss()
 		await title.closed
 		SaveManager.at_title = false
-		TimeManager.set_process(true)
+		_run_town(true)
 		hud.visible = true
 		begin.call()
 	title.continue_pressed.connect(step_in)
@@ -123,15 +137,19 @@ func _enter(begin: Callable, unfounded: bool = false) -> void:
 			_go_to_slot(slot, true))
 	title.open.call_deferred()
 
+# Everything in the town that runs on a clock: days, brews and potions,
+# deliveries, arrivals, trade offers. All of it waits behind the title screen.
+func _run_town(on: bool) -> void:
+	for m in [TimeManager, RecipeManager, MarketManager, CitizenManager,
+			TradePortManager, GuildHallManager, MapManager]:
+		m.set_process(on)
+
 func _go_to_slot(slot: int, new_town: bool) -> void:
-	SaveManager.active_slot = slot
-	SaveManager.settings["last_slot"] = slot
-	SaveManager.save_settings()
-	SaveManager.pending_new_game = new_town or not SaveManager.has_save(slot)
 	var tree := get_tree()
 	UIKit.fade_through(func():
+		SaveManager.go_to_slot(slot, new_town)
 		SaveManager.at_title = false
-		TimeManager.set_process(true)
+		_run_town(true)
 		tree.reload_current_scene(), 0.3, "To the road…")
 
 func _reset_managers() -> void:
@@ -148,6 +166,7 @@ func _reset_managers() -> void:
 	ProgressionManager.town_hall_level  = 1
 	BuildingManager.from_array([])
 	CitizenManager.from_array([])
+	CitizenManager.state_from_dict({})
 	ResourceManager.reset()
 	RoadManager.reset()
 	MarketManager.reset()
@@ -194,6 +213,9 @@ func _place_start(building_id: String, origin: Vector2i, level: int = 1) -> bool
 	return b != null
 
 func _start_fresh() -> void:
+	var hud := get_node_or_null("CanvasLayer/HUD")
+	if hud:
+		hud._refresh_all.call_deferred()   # it may still show the town before this one
 	var scenario = PrestigeManager.get_scenario(PrestigeManager.start_scenario)
 
 	# Starting purse and stores for this scenario
@@ -250,6 +272,10 @@ func _on_prestige_requested() -> void:
 	SignalBus.close_all_panels.emit()
 	_clear_world_for_prestige()
 	_reset_managers()
+	if _trees():
+		_trees().resync()          # felled woodland stands again
+	if _world():
+		_world().refresh_all()
 	_start_fresh()
 	city_happiness = CitizenManager.calculate_city_happiness()
 	SaveManager.save()
@@ -303,6 +329,9 @@ func _income_tick() -> void:
 	)
 	BuildingManager.collect_income_tick(1.0)
 	BuildingManager.collect_resource_tick(1.0)
+
+func _on_new_season(_season: String, _year: int) -> void:
+	ProgressionManager.reward_xp("season_completed")
 
 func _on_new_day(day: int, season: String, year: int) -> void:
 	city_happiness = CitizenManager.calculate_city_happiness()
@@ -378,6 +407,7 @@ func _trees() -> Node:
 func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
 	_refresh_road_markers()
 	MapManager.buildings_changed()   # paths route around the new footprint
+	TutorialManager._check_camp_road()
 	var w = _world()
 	if w:
 		w.restore_details_rect(old_origin, building.get_size())
@@ -402,6 +432,7 @@ func _on_building_placed(building: PlacedBuilding) -> void:
 	if w:
 		w.clear_details_rect(building.grid_origin, building.get_size())
 	if building.building_id == "house":
+		CitizenManager.house_homeless()
 		CitizenManager.reset_wage_pressure()
 
 # Map expansion: taking a building to its max level (global 9) masters it and
@@ -411,6 +442,8 @@ func _on_building_upgraded(building: PlacedBuilding) -> void:
 	var n = building_node(building)
 	if n:
 		n.play_upgraded()
+	if building.building_id == "house":
+		CitizenManager.house_homeless()
 	if building.building_id == "trade_port" and building.level == 1 and building.tier == 1:
 		_sync_port_visuals()
 		SignalBus.show_notification.emit("The Trade Port is repaired and open for trade!")
@@ -430,6 +463,7 @@ func _refresh_building_node(building: PlacedBuilding) -> void:
 		node.name = building.id + "_stale"
 		node.queue_free()
 	_spawn_building_node(building)
+	_refresh_road_markers()
 
 func _on_citizen_arrived(npc: NPC) -> void:
 	_spawn_citizen_node(npc, true)   # newcomers walk in from the forest trail
@@ -464,7 +498,7 @@ func _on_road_painted(cell: Vector2i, _road_type: String) -> void:
 func _on_road_erased(cell: Vector2i) -> void:
 	_refresh_road_markers()
 	var w = _world()
-	if w:
+	if w and MapManager.building_at(cell) == null:
 		w.restore_detail(cell)
 
 func _on_grove_cleared(cell: Vector2i) -> void:
@@ -560,8 +594,13 @@ func _calculate_offline_earnings(save_timestamp: int) -> void:
 	var capped_seconds = minf(delta, cap_hours * 3600.0)
 	var offline_minutes = capped_seconds / 60.0
 
+	# Potions, meals and festival boosts wait for the player: a brew with seconds
+	# left must not boost eight hours away, so they neither count nor run down.
+	var on_hold: Array = RecipeManager.active_effects
+	RecipeManager.active_effects = []
+
 	# Sum building income at saved productivity (staff happiness persists in the save),
-	# with the same season/potion multipliers a live tick would apply
+	# with the same season and lasting multipliers a live tick would apply
 	var income_per_minute = 0.0
 	for b in BuildingManager.placed_buildings:
 		if b.is_active:
@@ -581,6 +620,7 @@ func _calculate_offline_earnings(save_timestamp: int) -> void:
 
 	# Resource production accrues offline too, at the same idle rate
 	var resources_gained := _accrue_offline_resources(offline_minutes * OFFLINE_RATE)
+	RecipeManager.active_effects = on_hold
 
 	if banked_gold >= 1.0 or not resources_gained.is_empty():
 		# The HUD and the welcome panel may not exist yet on a cold start — defer.
@@ -634,6 +674,12 @@ func _join_readable(parts: Array) -> String:
 	return "%s, and %s" % [", ".join(PackedStringArray(head)), parts[parts.size() - 1]]
 
 func _rebuild_visuals_from_save() -> void:
+	# Towns from before roads and buildings were kept apart: lift any road that
+	# runs under a building, or people would walk through its walls.
+	for building in BuildingManager.get_all_buildings():
+		for c in MapManager.footprint(building):
+			if RoadManager.is_road(c):
+				RoadManager.erase(c)
 	_refresh_road_markers()
 	var build_grid = get_node_or_null("BuildGrid")
 	for building in BuildingManager.get_all_buildings():

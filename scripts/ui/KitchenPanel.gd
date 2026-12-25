@@ -100,7 +100,7 @@ func _fill_board() -> void:
 	var list := _wipe("The Kitchen")
 	if not CookingManager.has_kitchen():
 		list.add_child(UIKit.empty_state("food", "No kitchen yet", "Build a Tavern and your citizens will start asking for their favourite meals.",
-			UIKit.button("Build a Tavern", "green", func(): SignalBus.open_build_menu.emit(), "", Vector2(260, 80))))
+			UIKit.button("Build a Tavern", "green", func(): get_node("../BuildMenu").show_tab("buildings"), "", Vector2(260, 80))))
 		return
 	if CookingManager.requests.is_empty():
 		list.add_child(UIKit.empty_state("food", "No orders just now", "Someone will be hungry by morning."))
@@ -382,7 +382,7 @@ func _finish(stars: int) -> void:
 	elif not result.is_empty():
 		if result.buff_name != "":
 			list.add_child(UIKit.note(UIKit.clean("%s for %s: %s" % [result.buff_name, CookingManager.days_text(result.buff_days), result.buff_text]), "violet", "sparkle"))
-		list.add_child(UIKit.note("+%.0f reputation" % result.reputation, "gold", "star"))
+		list.add_child(UIKit.note("+%s reputation" % String.num(result.reputation, 1), "gold", "star"))
 		if result.unlocked:
 			list.add_child(UIKit.note("You've learned %s! Put it on a tavern menu." % result.dish, "green", "check"))
 		if result.mastered:
