@@ -90,7 +90,7 @@ func get_slot_info(slot: int) -> Dictionary:
 	var ts = int(data.get("timestamp", 0))
 	var ts_str = ""
 	if ts > 0:
-		var dt = Time.get_datetime_dict_from_unix_time(ts)
+		var dt = Time.get_datetime_dict_from_unix_time(ts + int(Time.get_time_zone_from_system()["bias"]) * 60)   # local time
 		ts_str = "%d/%d/%d %02d:%02d" % [dt.month, dt.day, dt.year, dt.hour, dt.minute]
 	return {
 		"exists": true,

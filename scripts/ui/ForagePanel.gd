@@ -95,14 +95,44 @@ func _start_trip() -> void:
 		for cy in range(ROWS):
 			cells.append(Vector2(cx, cy))
 	cells.shuffle()
+	var dry: Array = _dry_spots(area, open.size() + bushes.size()) if LAND.has(ground) else []
 	var i := 0
 	var all: Array = open.map(func(s): return [s, false]) + bushes.map(func(s): return [s, true])
 	all.shuffle()
 	for e in all:
+		if LAND.has(ground):
+			if dry.is_empty():
+				push_warning("[Forage] no room for %d finds" % (all.size() - i))
+				break
+			_spawn(e[0], e[1], dry.pop_back() - Vector2(56, 70), Vector2(112, 112), i)
+			i += 1
+			continue
 		if cells.is_empty():
 			break
 		_spawn(e[0], e[1], area.position + cells.pop_back() * cell, cell, i)
 		i += 1
+
+# Grounds with water in them: the islands, as ellipses in parts of the picture.
+const LAND := {"marsh": [[0.50, 0.50, 0.235, 0.19], [0.13, 0.34, 0.13, 0.09], [0.85, 0.33, 0.13, 0.09], [0.10, 0.78, 0.11, 0.09], [0.92, 0.78, 0.09, 0.12], [0.50, 0.14, 0.40, 0.045]]}
+
+func _dry_spots(area: Rect2, need: int) -> Array:
+	var view := get_viewport_rect().size
+	var pic := Vector2(1920, 1080) * maxf(view.x / 1920.0, view.y / 1080.0)   # it covers the screen, centred
+	var spots: Array = []
+	var gap := 104.0
+	for t in 2400:
+		if spots.size() >= need:
+			break
+		if t % 400 == 399:
+			gap *= 0.86          # a small screen: let them stand closer
+		var p := Vector2(randf_range(area.position.x + 56, area.end.x - 56), randf_range(area.position.y + 56, area.end.y - 30))
+		var f := (p - view / 2.0) / pic + Vector2(0.5, 0.5)
+		var land := false
+		for e in LAND[ground]:
+			land = land or Vector2((f.x - e[0]) / e[2], (f.y - e[1]) / e[3]).length() < 1.0
+		if land and spots.all(func(q): return p.distance_to(q) > gap):
+			spots.append(p)
+	return spots
 
 func _spawn(what: Dictionary, bush: bool, origin: Vector2, cell: Vector2, order: int) -> void:
 	var side := minf(138.0 if bush else 100.0, minf(cell.x, cell.y))
