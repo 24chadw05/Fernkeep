@@ -15,7 +15,7 @@ const BOARD_SIZE: int = 3
 const HEARTS: int = 2
 const MAX_PARTY: int = 2
 const SKILL_BONUS: float = 0.30
-const REST_DAYS: int = 1
+const REST_DAYS: int = 3
 
 var data: Dictionary = {}
 var board: Array = []              # posting ids
@@ -57,7 +57,7 @@ func blocker() -> String:
 	if not BuildingManager.has_building_type("tavern"):
 		return "Build a tavern first"
 	if ready_in > 0:
-		return "Rest your feet until tomorrow"
+		return "Your people need %s of rest first" % UIKit.plural(ready_in, "day")
 	return ""
 
 func get_board() -> Array:

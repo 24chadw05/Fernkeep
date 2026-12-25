@@ -10,6 +10,7 @@ signal charges_changed(charges: int)
 signal sold(resource_id: String, quantity: int, gold: float)
 
 const MAX_CHARGES: int = 2
+const MARKET_DAYS: int = 3          # the square fills every third day
 const CUSTOMERS: int = 7
 const GOODS: int = 4
 const FAIR: float = 0.85           # asking under this share of their limit pleases them
@@ -39,8 +40,8 @@ var served: int = 0
 func _ready() -> void:
 	TimeManager.new_day.connect(_on_new_day)
 
-func _on_new_day(_d: int, _s: String, _y: int) -> void:
-	if charges < MAX_CHARGES:
+func _on_new_day(d: int, _s: String, _y: int) -> void:
+	if d % MARKET_DAYS == 0 and charges < MAX_CHARGES:
 		charges += 1
 		charges_changed.emit(charges)
 
@@ -48,7 +49,7 @@ func blocker() -> String:
 	if not BuildingManager.has_building_type("market"):
 		return "Build a market first"
 	if charges <= 0:
-		return "The square is busy again tomorrow"
+		return "The next market day is in %s" % UIKit.plural(MARKET_DAYS - TimeManager.current_day % MARKET_DAYS, "day")
 	if sellable().is_empty():
 		return "You have nothing to sell yet"
 	return ""

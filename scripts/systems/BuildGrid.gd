@@ -170,7 +170,7 @@ func _input(event: InputEvent) -> void:
 				return
 			update_hover()
 			if _road_erasing:
-				_erase_road_at_hover()
+				_stroke(_erase_road_at)
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventMouseButton:
@@ -184,7 +184,9 @@ func _input(event: InputEvent) -> void:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				_road_erasing = event.pressed
 				if event.pressed:
-					_erase_road_at_hover()
+					update_hover()
+					_stroke_last = _mouse_to_cell()
+					_erase_road_at(_stroke_last)
 				get_viewport().set_input_as_handled()
 				return
 		return
@@ -197,7 +199,7 @@ func _input(event: InputEvent) -> void:
 				return
 			update_hover()
 			if _road_painting:
-				_paint_road_at_hover()
+				_stroke(_paint_road_at)
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventMouseButton:
@@ -211,7 +213,9 @@ func _input(event: InputEvent) -> void:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				_road_painting = event.pressed
 				if event.pressed:
-					_paint_road_at_hover()
+					update_hover()
+					_stroke_last = _mouse_to_cell()
+					_paint_road_at(_stroke_last)
 				get_viewport().set_input_as_handled()
 				return
 		return
@@ -362,19 +366,32 @@ func cancel_road_erase_mode() -> void:
 	SignalBus.road_mode_ended.emit()
 	queue_redraw()
 
-func _erase_road_at_hover() -> void:
+# A quick swipe jumps several cells between two events: visit every cell on the
+# way, one side-step at a time, so roads never come out with gaps in them.
+var _stroke_last: Vector2i
+
+func _stroke(fn: Callable) -> void:
+	var to := _mouse_to_cell()
+	while _stroke_last != to:
+		var d := to - _stroke_last
+		if absi(d.x) >= absi(d.y):
+			_stroke_last.x += signi(d.x)
+		else:
+			_stroke_last.y += signi(d.y)
+		fn.call(_stroke_last)
+
+func _erase_road_at(cell: Vector2i) -> void:
 	if is_clear_mode:
-		if MapManager.can_clear(hover_cell) and not MapManager.clear_grove(hover_cell) and Time.get_ticks_msec() - _last_road_warn > 1200:
+		if MapManager.can_clear(cell) and not MapManager.clear_grove(cell) and Time.get_ticks_msec() - _last_road_warn > 1200:
 			_last_road_warn = Time.get_ticks_msec()
 			SignalBus.show_notification_timed.emit("Felling a patch of wood costs %d gold." % int(MapManager.CLEAR_GOLD), 1.5)
 		return
-	if hover_cell == MapLayout.ENTRANCE:
+	if cell == MapLayout.ENTRANCE:
 		return   # the town's road network is rooted at the entrance — keep it
-	if RoadManager and RoadManager.is_road(hover_cell):
-		RoadManager.erase(hover_cell)
+	if RoadManager and RoadManager.is_road(cell):
+		RoadManager.erase(cell)
 
-func _paint_road_at_hover() -> void:
-	var cell := _mouse_to_cell()
+func _paint_road_at(cell: Vector2i) -> void:
 	if not MapLayout.is_road_paintable(cell):
 		return   # land, or the river (as a bridge) — not the sea or the forest
 	if grid.has(cell):
