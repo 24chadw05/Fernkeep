@@ -210,12 +210,12 @@ func fit(panel: Control) -> void:
 	_fit(panel)
 
 # Is a full window (or a trip) up, hiding the town?
-func window_open() -> bool:
+func window_open(trips_only := false) -> bool:
 	var scene := get_tree().current_scene
 	var layer := scene.get_node_or_null("CanvasLayer") if scene else null
 	if layer:
 		for c in layer.get_children():
-			if (c is KitPanel or c is KitTrip) and c.visible and not _closing.has(c):
+			if ((c is KitPanel and not trips_only) or c is KitTrip) and c.visible and not _closing.has(c):
 				return true
 	return false
 

@@ -86,3 +86,6 @@ func _quest_card(quest_id: String) -> PanelContainer:
 		box.add_child(UIKit.section("Reward"))
 		box.add_child(chips)
 	return card
+
+func show_panel() -> void:
+	open_panel()
