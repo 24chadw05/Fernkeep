@@ -12,6 +12,8 @@ func _ready() -> void:
 	win.body.add_child(col)
 	for e in [["Back to town", "green", "", close_panel], ["Save now", "paper", "save", _on_save], ["Towns", "paper", "book", _on_new_save],
 			["Settings", "paper", "settings", _on_settings], ["Save and quit", "paper", "", _on_quit]]:
+		if e[0] == "Save and quit" and OS.has_feature("mobile"):
+			continue        # a phone app is left, not quit; leaving saves
 		var b := UIKit.button(e[0], e[1], e[3], e[2] if e[2] != "save" or ResourceLoader.exists("res://assets/ui/icons/save.png") else "", Vector2(0, 84))
 		b.add_theme_font_size_override("font_size", 25)
 		col.add_child(b)

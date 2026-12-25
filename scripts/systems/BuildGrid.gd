@@ -383,7 +383,7 @@ func start_road_mode(road_type: String) -> void:
 	SignalBus.build_mode_active = true
 	SignalBus.road_mode_started.emit()
 	queue_redraw()
-	SignalBus.show_notification.emit("Click and drag to paint roads  •  Right-click to cancel")
+	SignalBus.show_notification.emit("Drag to paint roads" if _touch else "Drag to paint roads  •  Right-click to stop")
 
 func cancel_road_mode() -> void:
 	is_road_mode       = false
@@ -400,7 +400,7 @@ func start_road_erase_mode() -> void:
 	SignalBus.road_mode_started.emit()
 	queue_redraw()
 	if not is_clear_mode:
-		SignalBus.show_notification.emit("Click and drag to erase roads  •  Right-click to cancel")
+		SignalBus.show_notification.emit("Drag to lift roads" if _touch else "Drag to lift roads  •  Right-click to stop")
 
 func start_clear_mode() -> void:
 	is_clear_mode = true

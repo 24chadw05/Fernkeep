@@ -83,6 +83,14 @@ func safe_insets() -> Vector4:
 	return Vector4(maxf(0.0, safe.position.x) * k.x, maxf(0.0, safe.position.y) * k.y,
 		maxf(0.0, screen.x - safe.end.x) * k.x, maxf(0.0, screen.y - safe.end.y) * k.y)
 
+# How much of the bottom of the canvas the on-screen keyboard covers.
+var debug_keyboard := 0.0
+func keyboard_height() -> float:
+	if debug_keyboard > 0.0 or not OS.has_feature("mobile"):
+		return debug_keyboard
+	var screen_h := float(DisplayServer.screen_get_size().y)
+	return DisplayServer.virtual_keyboard_get_height() * get_tree().root.get_visible_rect().size.y / maxf(screen_h, 1.0)
+
 # Short canvases (phones) get tighter layouts.
 func is_compact() -> bool:
 	return get_tree().root.get_visible_rect().size.y < 860.0

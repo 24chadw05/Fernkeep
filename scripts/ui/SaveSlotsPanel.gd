@@ -19,6 +19,17 @@ func _ready() -> void:
 	_popup = ConfirmPopup.new()
 	add_child(_popup)
 
+# While a town is being named, ride above the on-screen keyboard.
+func _process(delta: float) -> void:
+	var lift := 0.0
+	var typing := get_viewport().gui_get_focus_owner()
+	if visible and typing is LineEdit and is_ancestor_of(typing):
+		var covered: float = UIManager.keyboard_height()
+		if covered > 0.0:
+			var bottom := typing.get_global_rect().end.y - position.y
+			lift = minf(0.0, get_viewport_rect().size.y - covered - 24.0 - bottom)
+	position.y = lift if absf(position.y - lift) < 1.0 else lerpf(position.y, lift, minf(1.0, delta * 14.0))
+
 func _unhandled_input(event: InputEvent) -> void:
 	if is_open() and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		close()

@@ -260,6 +260,7 @@ func _start_fresh() -> void:
 			(PrestigeManager.get_income_multiplier() - 1.0) * 100.0
 		])
 	print("[GameManager] New game started (%s)." % PrestigeManager.start_scenario)
+	SaveManager.town_ready = true
 
 func _building_footprint(building_id: String) -> Vector2i:
 	var s: Array = DataManager.get_building(building_id).get("size", [1, 1])

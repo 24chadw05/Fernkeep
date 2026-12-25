@@ -28,6 +28,10 @@ var unreadable_save: bool = false
 # No saving while travelling between towns: the one on screen is already banked
 # (or was just deleted) and the slot is about to change.
 var hold_saves: bool = false
+# True once a town has been loaded or founded. A phone can take the focus away
+# while the game is still starting, and saving then would write a blank town over
+# the real one.
+var town_ready: bool = false
 
 var settings: Dictionary = {
 	"autosave": true,
@@ -128,7 +132,7 @@ func set_slot_name(slot: int, name: String) -> void:
 # ── Save / Load / Delete ───────────────────────────────────────────────────────
 
 func save(slot: int = -1, is_autosave: bool = false) -> void:
-	if at_title or hold_saves:
+	if at_title or hold_saves or not town_ready:
 		return
 	var s = slot if slot > 0 else active_slot
 	settings["last_slot"] = s
@@ -351,6 +355,7 @@ func load_game(slot: int = -1) -> bool:
 	MapManager.from_dict(data.get("map", {}))
 
 	QuestManager.hold = false
+	town_ready = true
 	print("[SaveManager] Loaded slot %d (v%d → v%d)." % [s, version, CURRENT_VERSION])
 	emit_signal("game_loaded")
 	return true
@@ -381,6 +386,7 @@ func _notify_restored_from_backup() -> void:
 # Point the game at another slot. Call it right before reloading the scene.
 func go_to_slot(slot: int, new_town: bool = false) -> void:
 	hold_saves = false
+	town_ready = false
 	active_slot = slot
 	settings["last_slot"] = slot
 	save_settings()
@@ -420,6 +426,8 @@ func load_settings() -> void:
 	file.close()
 
 func apply_resolution() -> void:
+	if OS.has_feature("mobile"):
+		return              # the game always fills a phone
 	var size: Vector2i
 	match settings.get("resolution", "1920x1080"):
 		"2560x1440": size = Vector2i(2560, 1440)
