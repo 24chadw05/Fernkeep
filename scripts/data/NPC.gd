@@ -89,8 +89,8 @@ func recalculate_pay_happiness(fair_daily_wage: float) -> void:
 	pay_happiness = clamp((ratio - 0.8) * 100.0, -20.0, 25.0)
 	calculate_happiness()
 
-# Which of the villager looks this citizen wears (1-based; assets/sprites/
-# villager_N.png and walk/villager_N.png). One place, so the walker on the map
+# Which of the villager looks this citizen wears (1-based; assets/characters/
+# villager_N_walk, _stand and _portrait). One place, so the walker on the map
 # and every portrait always agree.
 const LOOKS: int = 12
 

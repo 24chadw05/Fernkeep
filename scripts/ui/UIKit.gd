@@ -114,8 +114,7 @@ static func portrait(npc: NPC) -> Texture2D:
 	return portrait_by_index(npc.look_index() if npc else 1)
 
 static func portrait_by_index(i: int) -> Texture2D:
-	var t := _load("res://assets/characters/villager_%d_portrait.png" % i)
-	return t if t else _load("res://assets/sprites/villager_%d.png" % i)
+	return _load("res://assets/characters/villager_%d_portrait.png" % i)
 
 static func building_thumb(building_id: String, sprite_path: String = "") -> Texture2D:
 	var path := sprite_path
