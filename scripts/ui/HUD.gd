@@ -616,9 +616,11 @@ func _show_next_toast() -> void:
 	_toast_holder.add_child(box)
 	box.modulate.a = 0.0
 	var y0 := (6.0 if over_window else 150.0) + UIManager.safe_insets().y
-	# A window opened while it's up: get out of the way, to the top edge
+	# Out of the way of whatever opens while it's up: at the top edge over a
+	# window, just under the header on a trip
 	var follow := func():
-		_toast_holder.position.y = 0.0 if over_window or not UIManager.window_open() else -144.0
+		var want := 96.0 if UIManager.window_open(true) else (6.0 if over_window or UIManager.window_open() else 150.0)
+		_toast_holder.position.y = want - (6.0 if over_window else 150.0)
 	follow.call()
 	get_tree().process_frame.connect(follow)
 	box.position.y = y0 - 46.0
