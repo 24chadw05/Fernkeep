@@ -187,7 +187,7 @@ func _mood_card(npc: NPC) -> PanelContainer:
 	col.add_child(UIKit.stat_row("Happiness", "%d%%" % roundi(npc.happiness), UIKit.score_color(npc.happiness), "mood", "H2"))
 	col.add_child(UIKit.progress(npc.happiness, 100.0, "green" if npc.happiness >= 70.0 else ("gold" if npc.happiness >= 45.0 else "red"), 20))
 	for p in KitPeople.mood_parts(npc):
-		col.add_child(UIKit.stat_row(p[0], ("+" if p[1] >= 0.0 else "−") + UIKit.amount(absf(p[1])), UIKit.GREEN if p[1] >= 0.0 else UIKit.RED, "", "Small"))
+		col.add_child(UIKit.stat_row(p[0], UIKit.signed_amount(p[1]), UIKit.GREEN if p[1] >= 0.0 else UIKit.RED, "", "Small"))
 	return card
 
 func _purse_card(npc: NPC) -> PanelContainer:

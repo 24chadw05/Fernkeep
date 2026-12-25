@@ -203,6 +203,10 @@ static func commas(v: float) -> String:
 static func signed(v: float) -> String:
 	return "0" if roundi(v) == 0 else ("+" if v > 0.0 else "") + num(v)
 
+# "+9.5", "−2.2", or a plain "0"
+static func signed_amount(v: float) -> String:
+	return "0" if absf(v) < 0.05 else ("+" if v > 0.0 else "−") + amount(absf(v))
+
 # Amounts small enough that the decimal matters keep it.
 static func amount(v: float) -> String:
 	return num(v) if absf(v) >= 10.0 or is_equal_approx(v, roundf(v)) else "%.1f" % v
