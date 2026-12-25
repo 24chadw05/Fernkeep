@@ -8,7 +8,7 @@ extends Node
 # are any, and cut across the grass when there aren't. Buildings are solid.
 #
 # Worn paths: every step a person takes off-road wears the grass there. Worn
-# cells show as bare earth (FootpathOverlay) and grow back when unused — a hint
+# cells show as bare earth (World's ground shader) and grow back when unused — a hint
 # to the player where a road is wanted. They are only ever a hint; nothing
 # counts as a road until the player builds one.
 
@@ -43,7 +43,7 @@ func _ready() -> void:
 	_astar.update()
 	_rebuild_all()
 	RoadManager.road_painted.connect(_on_road_painted)
-	RoadManager.road_erased.connect(_refresh_cell)
+	RoadManager.road_erased.connect(_on_road_erased)
 	RoadManager.roads_loaded.connect(_rebuild_all)
 	BuildingManager.building_placed.connect(func(_b): _dirty = true)
 	BuildingManager.building_removed.connect(func(_b): _dirty = true)
@@ -64,10 +64,24 @@ func _process(delta: float) -> void:
 func _on_road_painted(c: Vector2i, _road_type: String) -> void:
 	_refresh_cell(c)
 	_clear_wear(c)   # a road over a worn patch replaces it
+	if MapLayout.needs_bridge(c):
+		_dirty = true   # a bridge makes the river walkable there
+
+func _on_road_erased(c: Vector2i) -> void:
+	_refresh_cell(c)
+	if MapLayout.needs_bridge(c):
+		_dirty = true
 
 # Buildings moved in BuildGrid (GameManager tells us); cheap to just mark dirty.
 func buildings_changed() -> void:
 	_dirty = true
+
+# The building standing on a cell, or null.
+func building_at(c: Vector2i) -> PlacedBuilding:
+	for b in BuildingManager.placed_buildings:
+		if Rect2i(b.grid_origin, b.get_size()).has_point(c):
+			return b
+	return null
 
 # ── queries ───────────────────────────────────────────────────────────────────
 
@@ -134,6 +148,26 @@ func is_road_connected_to_entrance(target: Vector2i) -> bool:
 				seen[n] = true
 				frontier.append(n)
 	return false
+
+# ── groves ────────────────────────────────────────────────────────────────────
+# The vale's groves can be felled, a cell at a time, for building land and timber.
+
+const CLEAR_GOLD: float = 15.0
+const CLEAR_WOOD: float = 4.0
+
+signal grove_cleared(cell: Vector2i)
+
+func can_clear(c: Vector2i) -> bool:
+	return MapLayout.terrain(c) == MapLayout.T.WOODS
+
+func clear_grove(c: Vector2i) -> bool:
+	if not can_clear(c) or not EconomyManager.spend_gold(CLEAR_GOLD, "Cleared woodland"):
+		return false
+	MapLayout.cleared[c] = true
+	ResourceManager.add("wood", CLEAR_WOOD, "Felled a grove")
+	_dirty = true
+	emit_signal("grove_cleared", c)
+	return true
 
 # ── worn paths ────────────────────────────────────────────────────────────────
 
@@ -227,6 +261,7 @@ func _ensure_solids() -> void:
 
 func reset() -> void:
 	wear.clear()
+	MapLayout.cleared.clear()
 	_dirty = true
 	emit_signal("wear_changed")
 
@@ -235,10 +270,13 @@ func to_dict() -> Dictionary:
 	for c in wear:
 		if float(wear[c]) >= 0.5:
 			out["%d,%d" % [c.x, c.y]] = snappedf(float(wear[c]), 0.1)
-	return {"wear": out}
+	return {"wear": out, "cleared": MapLayout.cleared.keys().map(func(c): return [c.x, c.y])}
 
 func from_dict(data: Dictionary) -> void:
 	wear.clear()
+	MapLayout.cleared.clear()
+	for c in data.get("cleared", []):
+		MapLayout.cleared[Vector2i(int(c[0]), int(c[1]))] = true
 	var w: Dictionary = data.get("wear", {})
 	for key in w:
 		var parts: PackedStringArray = str(key).split(",")

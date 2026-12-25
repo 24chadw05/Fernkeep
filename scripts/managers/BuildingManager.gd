@@ -183,8 +183,10 @@ func collect_resource_tick(tick_duration_seconds: float) -> void:
 # One place for every production multiplier, so live ticks and offline accrual
 # can't drift apart. Farms get potion bonuses and the Summer harvest doubling.
 func get_yield_multiplier(b: PlacedBuilding) -> float:
-	if b.building_id == "farm":
-		return RecipeManager.get_farm_yield_multiplier() * TimeManager.get_farm_yield_multiplier()
+	match b.building_id:
+		"farm": return RecipeManager.get_farm_yield_multiplier() * TimeManager.get_farm_yield_multiplier()
+		"mining_operation": return 1.0 + PrestigeManager.perk("mine_yield")
+		"logging_camp": return 1.0 + PrestigeManager.perk("wood_yield")
 	return 1.0
 
 const SPECIALIZE_COST: float = 15000.0
@@ -228,7 +230,7 @@ func get_productivity(b: PlacedBuilding) -> float:
 # so a building-specific bonus (like tavern takings) can't apply in some places
 # and not others.
 func get_live_income_per_minute(b: PlacedBuilding) -> float:
-	var income = b.get_income_per_minute() * get_productivity(b)
+	var income = b.get_income_per_minute() * get_productivity(b) * InteriorManager.income_multiplier(b)
 	if b.building_id == "tavern":
 		income *= RecipeManager.get_tavern_income_multiplier()
 	return income

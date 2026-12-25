@@ -19,6 +19,17 @@ const CATCH_TABLE: Array = [
 	{"id": "legendary_fish", "weight": 3,  "min_level": 8, "zone": 0.07, "speed": 4.2},
 ]
 
+# Where to cast. mult reshapes the catch table.
+const WATERS: Dictionary = {
+	"river": {"name": "The Fern River", "text": "Quick water and plenty of bites.",             "min_level": 1, "mult": {"river_fish": 1.6}},
+	"lake":  {"name": "Mirror Lake",    "text": "Deep and still. The trout are in no hurry.",   "min_level": 3, "mult": {"fish": 0.5, "lake_trout": 2.6}},
+	"sea":   {"name": "The Long Pier",  "text": "Repair the port to fish the open sea.",        "min_level": 1, "port": true, "mult": {"river_fish": 0.0, "lake_trout": 0.4, "legendary_fish": 3.0}},
+}
+# usual weight in pounds, lightest to heaviest
+const WEIGHTS: Dictionary = {"fish": [0.5, 3.0], "river_fish": [1.0, 6.0], "lake_trout": [3.0, 14.0], "legendary_fish": [20.0, 60.0]}
+
+var water: String = "river"
+var records: Dictionary = {}     # fish → heaviest landed
 var charges: int = MAX_CHARGES
 var legendary_caught_total: int = 0
 
@@ -34,9 +45,18 @@ func can_fish() -> bool:
 	return charges > 0
 
 # Consume a charge to start a trip. Returns the number of casts (0 = no charge).
-func start_trip() -> int:
+func water_blocker(id: String) -> String:
+	var w: Dictionary = WATERS.get(id, {})
+	if w.get("port", false) and not BuildingManager.has_working_trade_port():
+		return "Repair the trade port"
+	if ProgressionManager.player_level < int(w.get("min_level", 1)):
+		return "Reach level %d" % int(w.get("min_level", 1))
+	return ""
+
+func start_trip(where: String = "river") -> int:
 	if not can_fish():
 		return 0
+	water = where if WATERS.has(where) else "river"
 	charges -= 1
 	emit_signal("charges_changed", charges)
 	ProgressionManager.reward_xp("fishing_trip")
@@ -53,7 +73,7 @@ func roll_bite() -> Dictionary:
 	for entry in CATCH_TABLE:
 		if level < int(entry["min_level"]):
 			continue
-		var weight = float(entry["weight"])
+		var weight = float(entry["weight"]) * float(WATERS[water]["mult"].get(entry["id"], 1.0))
 		if entry["id"] in ["lake_trout", "legendary_fish"]:
 			weight *= 1.0 + rare_bonus * 2.0
 		pool.append([entry, weight])
@@ -66,27 +86,37 @@ func roll_bite() -> Dictionary:
 			return pair[0]
 	return CATCH_TABLE[0]
 
-func land_catch(resource_id: String) -> void:
+# Returns {"weight": pounds, "record": bool}. A clean catch lands heavier fish.
+func land_catch(resource_id: String, quality: float = 0.5) -> Dictionary:
 	ResourceManager.add(resource_id, 1.0, "Caught fishing")
 	if resource_id == "legendary_fish":
 		legendary_caught_total += 1
 		ReputationManager.add_reputation(15.0, "Word spreads of a legendary catch!")
+	var span: Array = WEIGHTS.get(resource_id, [1.0, 2.0])
+	var pounds := snappedf(lerpf(float(span[0]), float(span[1]), clampf(randf() * 0.7 + quality * 0.3, 0.0, 1.0)), 0.1)
+	var record := pounds > float(records.get(resource_id, 0.0))
+	if record:
+		records[resource_id] = pounds
 	emit_signal("fish_caught", resource_id, 1)
+	return {"weight": pounds, "record": record}
 
 # ── Save / Load / Reset ───────────────────────────────────────────────────────
 
 func reset() -> void:
 	charges = MAX_CHARGES
 	legendary_caught_total = 0
+	records.clear()
 	emit_signal("charges_changed", charges)
 
 func to_dict() -> Dictionary:
 	return {
 		"charges": charges,
 		"legendary_caught_total": legendary_caught_total,
+		"records": records.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> void:
 	charges = clampi(int(data.get("charges", MAX_CHARGES)), 0, MAX_CHARGES)
+	records = data.get("records", {}).duplicate()
 	legendary_caught_total = int(data.get("legendary_caught_total", 0))
 	emit_signal("charges_changed", charges)

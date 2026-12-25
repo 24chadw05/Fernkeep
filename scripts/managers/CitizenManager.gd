@@ -322,6 +322,33 @@ func _run_daily_ledger(c: NPC, market_exists: bool) -> void:
 	c.last_ledger = ledger
 	c.calculate_happiness()
 
+# How pretty the street is where someone lives: every decoration within a short
+# walk of home counts, nearer ones more, and variety beats ten of the same.
+const BEAUTY_RADIUS: float = 9.0
+const MAX_BEAUTY: float = 8.0
+
+func beauty_at(cell: Vector2) -> float:
+	var kinds := {}
+	for b in BuildingManager.placed_buildings:
+		var d: Dictionary = b.get_data()
+		if d.get("category", "") != "decor":
+			continue
+		var away := cell.distance_to(Vector2(b.grid_origin) + Vector2(b.get_size()) / 2.0)
+		if away > BEAUTY_RADIUS:
+			continue
+		var worth := float(d.get("beauty", 1.0)) * (1.0 - 0.5 * away / BEAUTY_RADIUS)
+		var n := int(kinds.get(b.building_id, [0, 0.0])[0])
+		kinds[b.building_id] = [n + 1, float(kinds.get(b.building_id, [0, 0.0])[1]) + worth * pow(0.6, n)]
+	var total := 0.0
+	for k in kinds:
+		total += kinds[k][1]
+	return minf(total, MAX_BEAUTY)
+
+func refresh_beauty() -> void:
+	for c in citizens:
+		var h: PlacedBuilding = BuildingManager.get_building_by_id(c.house_building_id) if c.house_building_id != "" else null
+		c.beauty_bonus = beauty_at(Vector2(h.grid_origin) + Vector2(h.get_size()) / 2.0) if h else 0.0
+
 func calculate_amenity_score() -> float:
 	var types := {}
 	var decor_count := 0
@@ -339,6 +366,7 @@ func calculate_amenity_score() -> float:
 func calculate_city_happiness() -> float:
 	if citizens.is_empty():
 		return 100.0
+	refresh_beauty()
 	var total = 0.0
 	for c in citizens:
 		c.calculate_happiness()

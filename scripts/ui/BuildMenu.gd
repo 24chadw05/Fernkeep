@@ -11,19 +11,25 @@ const SECTIONS: Array = [
 	{"label": "MYSTIC",          "ids": ["magic_tower"]},
 ]
 
-const DECOR_IDS: Array = ["tree", "flower_bed", "well"]
+const DECOR_IDS: Array = ["tree", "flower_bed", "hedge", "bench", "lamp", "rose_arch", "well", "statue", "fountain"]
 
 const SPRITE_VARIANTS: Dictionary = {
 	"house": [
-		{"path": "res://assets/buildings/House_Cottage.png",     "label": "Cottage"},
-		{"path": "res://assets/buildings/House_Timber.png",      "label": "Timber"},
-		{"path": "res://assets/buildings/House_Stone.png",       "label": "Stone"},
-		{"path": "res://assets/buildings/House_Hay_1.png",       "label": "Hay"},
-		{"path": "res://assets/buildings/Fern_h_house1_2x2.png", "label": "Rustic"},
+		{"path": "res://assets/buildings/house_cottage_t1.png", "label": "Cottage"},
+		{"path": "res://assets/buildings/house_timber_t1.png",  "label": "Timber"},
+		{"path": "res://assets/buildings/house_stone_t1.png",   "label": "Stone"},
+		{"path": "res://assets/buildings/house_rose_t1.png",    "label": "Rose"},
+		{"path": "res://assets/buildings/house_violet_t1.png",  "label": "Violet"},
 	],
 	"tree": [
-		{"path": "res://assets/decor/Tree_1.png", "label": "Oak"},
-		{"path": "res://assets/decor/Tree_2.png", "label": "Elm"},
+		{"path": "res://assets/world/trees/oak.png",     "label": "Oak"},
+		{"path": "res://assets/world/trees/maple.png",   "label": "Maple"},
+		{"path": "res://assets/world/trees/birch.png",   "label": "Birch"},
+		{"path": "res://assets/world/trees/cherry.png",  "label": "Cherry"},
+		{"path": "res://assets/world/trees/apple.png",   "label": "Apple"},
+		{"path": "res://assets/world/trees/spruce.png",  "label": "Spruce"},
+		{"path": "res://assets/world/trees/pine.png",    "label": "Pine"},
+		{"path": "res://assets/world/trees/bush_f.png",  "label": "Bush"},
 	],
 }
 

@@ -42,6 +42,9 @@ FestivalManager="*res://scripts/managers/FestivalManager.gd"
 NewsManager="*res://scripts/managers/NewsManager.gd"
 CookingManager="*res://scripts/managers/CookingManager.gd"
 MapManager="*res://scripts/managers/MapManager.gd"
+InteriorManager="*res://scripts/managers/InteriorManager.gd"
+StallManager="*res://scripts/managers/StallManager.gd"
+AdventureManager="*res://scripts/managers/AdventureManager.gd"
 TutorialManager="*res://scripts/managers/TutorialManager.gd"
 AudioManager="*res://scripts/managers/AudioManager.gd"
 UIManager="*res://scripts/managers/UIManager.gd"
@@ -62,6 +65,33 @@ version_control/autoload_on_startup=true
 
 theme/custom="res://ui_theme.tres"
 
+[importer_defaults]
+
+texture={
+"compress/channel_pack": 0,
+"compress/hdr_compression": 1,
+"compress/high_quality": false,
+"compress/lossy_quality": 0.7,
+"compress/mode": 0,
+"compress/normal_map": 0,
+"compress/rdo_quality_loss": 0.0,
+"compress/uastc_level": 0,
+"detect_3d/compress_to": 0,
+"editor/convert_colors_with_editor_theme": false,
+"editor/scale_with_editor_scale": false,
+"mipmaps/generate": true,
+"mipmaps/limit": -1,
+"process/fix_alpha_border": true,
+"process/hdr_as_srgb": false,
+"process/hdr_clamp_exposure": false,
+"process/normal_map_invert_y": false,
+"process/premult_alpha": false,
+"process/size_limit": 0,
+"roughness/mode": 0,
+"roughness/src_normal": "",
+"svg/scale": 1.0
+}
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -70,7 +100,7 @@ theme/custom="res://ui_theme.tres"
 
 textures/vram_compression/import_etc2_astc=true
 
-textures/canvas_textures/default_texture_filter=0
+textures/canvas_textures/default_texture_filter=2
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

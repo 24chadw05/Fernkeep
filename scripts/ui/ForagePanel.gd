@@ -5,8 +5,8 @@ extends Control
 
 const ICON_DIR := "res://assets/forage/"
 const TREE_TEXTURES: Array = [
-	"res://assets/decor/Tree_1.png",
-	"res://assets/decor/Tree_2.png",
+	"res://assets/world/trees/oak.png",
+	"res://assets/world/trees/maple.png",
 ]
 
 var _remaining: int = 0

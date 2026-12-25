@@ -28,7 +28,16 @@ const ENCHANTED_BY_SEASON: Dictionary = {
 const ENCHANTED_MIN_LEVEL: int = 5
 const BASE_ENCHANTED_CHANCE: float = 0.06
 
+# Where to go. mult reshapes the season's pool; extra adds finds of its own.
+const GROUNDS: Dictionary = {
+	"woods":  {"name": "The Greenwood",   "text": "Mushrooms, herbs and honey under the old oaks.", "min_level": 1, "mult": {}, "extra": []},
+	"meadow": {"name": "Larkspur Meadow", "text": "Wide open, bright, and humming with bees.",       "min_level": 2, "mult": {"mushroom": 0.2, "wild_honey": 1.8}, "extra": [["basic_fruit", 14], ["rare_flowers", 8]]},
+	"marsh":  {"name": "Heron Marsh",     "text": "Mist, reeds, and herbs that grow nowhere else.",  "min_level": 4, "mult": {"wild_honey": 0.0, "herbs": 1.5}, "extra": [["rare_herbs", 7]]},
+	"ruins":  {"name": "The Old Ruins",   "text": "Ivy over broken stone, and something that glints.", "min_level": 6, "mult": {"wild_honey": 0.3}, "extra": [["stone", 18], ["enchanted_ore", 9], ["rare_ingredients", 3]]},
+}
+
 var charges: int = MAX_CHARGES
+var visits: Dictionary = {}      # ground → trips made there
 
 func _ready() -> void:
 	TimeManager.new_day.connect(_on_new_day)
@@ -45,7 +54,7 @@ func can_forage() -> bool:
 
 # Consumes a charge and returns the trip's spawns:
 # [{"id": String, "enchanted": bool}, ...]  (empty array if no charges)
-func start_trip() -> Array:
+func start_trip(ground: String = "woods") -> Array:
 	if not can_forage():
 		return []
 	charges -= 1
@@ -53,7 +62,12 @@ func start_trip() -> Array:
 
 	var season: String = TimeManager.get_season_name()
 	var pool: Array = COMMON_POOL.duplicate(true)
-	pool.append_array(SEASON_POOL.get(season, []))
+	pool.append_array(SEASON_POOL.get(season, []).duplicate(true))
+	var g: Dictionary = GROUNDS.get(ground, GROUNDS["woods"])
+	for entry in pool:
+		entry[1] = int(entry[1] * float(g["mult"].get(entry[0], 1.0)))
+	pool.append_array(g["extra"].duplicate(true))
+	visits[ground] = int(visits.get(ground, 0)) + 1
 
 	var count: int = randi_range(6, 9) if season == "Winter" else randi_range(9, 13)
 	var enchanted_chance: float = BASE_ENCHANTED_CHANCE + RecipeManager.get_rare_find_bonus()
@@ -92,11 +106,13 @@ func _weighted_pick(pool: Array) -> String:
 
 func reset() -> void:
 	charges = MAX_CHARGES
+	visits.clear()
 	emit_signal("charges_changed", charges)
 
 func to_dict() -> Dictionary:
-	return {"charges": charges}
+	return {"charges": charges, "visits": visits.duplicate()}
 
 func from_dict(data: Dictionary) -> void:
+	visits = data.get("visits", {}).duplicate()
 	charges = clampi(int(data.get("charges", MAX_CHARGES)), 0, MAX_CHARGES)
 	emit_signal("charges_changed", charges)

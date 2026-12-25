@@ -1,0 +1,1250 @@
+{
+	"comment": "Tavern quests. postings = notices on the wall; encounters are drawn by place. odds are before a helping skill (+30%) and danger (-5% each).",
+	"postings": {
+		"lost_goat": {
+			"title": "Clover Has Gone Again",
+			"giver": "A flustered goatherd",
+			"place": "forest",
+			"text": "My best goat is loose in the wood. She answers to Clover. She also answers to nothing at all. Please bring her back before she eats something enchanted.",
+			"ending": "Clover follows you home of her own accord, chewing somebody's hat. The goatherd weeps. It may be their hat.",
+			"length": 3,
+			"min_level": 1,
+			"danger": 0,
+			"gold": 45,
+			"reputation": 6,
+			"xp": 40,
+			"loot": {}
+		},
+		"mill_noise": {
+			"title": "Knocking at the Old Mill",
+			"giver": "The miller's cousin",
+			"place": "river",
+			"text": "Something knocks inside the old mill wheel after dark. Three knocks, then a long wait. I'm not frightened. I'd simply like someone else to go and look.",
+			"ending": "An otter had built her nest against the wheel, and every turn of the water knocked it. You move her somewhere quieter, and she repays you in fish.",
+			"length": 3,
+			"min_level": 1,
+			"danger": 0,
+			"gold": 45,
+			"reputation": 6,
+			"xp": 40,
+			"loot": {
+				"river_fish": 3
+			}
+		},
+		"ring_well": {
+			"title": "A Ring in the Reeds",
+			"giver": "A newly-wed tailor",
+			"place": "river",
+			"text": "I dropped my wedding ring by the river. My husband doesn't know yet, and he's coming home on Thursday. I'll pay whatever I have.",
+			"ending": "You put the ring in the tailor's hand with a day to spare. The husband, it turns out, has lost his as well.",
+			"length": 3,
+			"min_level": 1,
+			"danger": 0,
+			"gold": 50,
+			"reputation": 6,
+			"xp": 40,
+			"loot": {}
+		},
+		"honey_bear": {
+			"title": "The Bear Who Keeps Bees",
+			"giver": "A beekeeper, very stung",
+			"place": "forest",
+			"text": "A bear has moved into my apiary. It isn't eating the honey. It's looking after the hives, and better than I did. I want my job back.",
+			"ending": "You broker a treaty: mornings for the bear, afternoons for the beekeeper. Both sign it. One with a paw.",
+			"length": 3,
+			"min_level": 2,
+			"danger": 1,
+			"gold": 65,
+			"reputation": 6,
+			"xp": 40,
+			"loot": {
+				"wild_honey": 4
+			}
+		},
+		"beacon": {
+			"title": "Light the Cape Beacon",
+			"giver": "The harbour watch",
+			"place": "coast",
+			"text": "The beacon on the cape has been dark for three nights and there's a ship due. It's a long wet walk, and the gulls up there have opinions.",
+			"ending": "The flame catches, and far out on the black water a lantern swings in answer. The crew drink your health for a week.",
+			"length": 4,
+			"min_level": 2,
+			"danger": 1,
+			"gold": 80,
+			"reputation": 9,
+			"xp": 40,
+			"loot": {}
+		},
+		"tax_ghost": {
+			"title": "The Ghost of Unpaid Taxes",
+			"giver": "A nervous clerk",
+			"place": "ruins",
+			"text": "A spirit in the ruins won't rest until its accounts are settled. They're four hundred years overdue. I've brought the forms.",
+			"ending": "The ghost reads the receipt twice, nods, and fades with a sigh of perfect administrative peace.",
+			"length": 4,
+			"min_level": 3,
+			"danger": 1,
+			"gold": 105,
+			"reputation": 10,
+			"xp": 40,
+			"loot": {
+				"enchanted_ore": 3
+			}
+		},
+		"white_stag": {
+			"title": "The White Stag",
+			"giver": "A painter from the city",
+			"place": "forest",
+			"text": "They say a white stag drinks at a pool deep in the wood. I don't want it hunted. I only want someone to tell me truly what it looks like.",
+			"ending": "You describe it as well as words allow. The painting hangs in the tavern now, and people lower their voices beneath it.",
+			"length": 4,
+			"min_level": 3,
+			"danger": 1,
+			"gold": 95,
+			"reputation": 14,
+			"xp": 40,
+			"loot": {
+				"rare_flowers": 3
+			}
+		},
+		"quarry_song": {
+			"title": "The Singing Quarry",
+			"giver": "A foreman, off the record",
+			"place": "hills",
+			"text": "The rock sings when we strike it and the crew won't go down. I need someone to find out what the tune is, and ask it to stop.",
+			"ending": "It was a seam of ore humming with old magic. It agrees to be quiet on weekdays.",
+			"length": 4,
+			"min_level": 4,
+			"danger": 2,
+			"gold": 125,
+			"reputation": 10,
+			"xp": 40,
+			"loot": {
+				"enchanted_ore": 6,
+				"stone": 20
+			}
+		},
+		"smugglers": {
+			"title": "Lanterns in the Cove",
+			"giver": "Signed only \"A Friend\"",
+			"place": "coast",
+			"text": "Boats land in the cove without lights. The harbourmaster says there are no boats. The harbourmaster has a very nice new coat.",
+			"ending": "You return with the ledger under your arm. The harbourmaster returns the coat.",
+			"length": 4,
+			"min_level": 5,
+			"danger": 2,
+			"gold": 155,
+			"reputation": 14,
+			"xp": 40,
+			"loot": {
+				"rare_ingredients": 2
+			}
+		},
+		"sleeping_giant": {
+			"title": "Mind the Giant",
+			"giver": "The hill shepherds",
+			"place": "hills",
+			"text": "One of the hills has started to snore. We'd like it to roll over, gently, in the direction that isn't us.",
+			"ending": "A lullaby, two barrels of cider and one careful prod. The hill turns over. The view from the pasture is much improved.",
+			"length": 5,
+			"min_level": 6,
+			"danger": 2,
+			"gold": 200,
+			"reputation": 18,
+			"xp": 40,
+			"loot": {
+				"stone": 40
+			}
+		},
+		"moon_door": {
+			"title": "The Door That Opens at Moonrise",
+			"giver": "A stargazer with ink on their nose",
+			"place": "ruins",
+			"text": "There is a door in the ruins with no wall around it. On certain nights it's ajar. I'd go myself, but somebody has to write this down.",
+			"ending": "Beyond the door is Fernkeep, on a summer evening long from now, with every window lit. You close it quietly and go home to start.",
+			"length": 5,
+			"min_level": 7,
+			"danger": 3,
+			"gold": 250,
+			"reputation": 25,
+			"xp": 40,
+			"loot": {
+				"enchanted_berries": 3,
+				"rare_ingredients": 3
+			}
+		},
+		"last_dragon": {
+			"title": "Regarding the Dragon",
+			"giver": "Everyone, in different handwriting",
+			"place": "hills",
+			"text": "There is a dragon. It's small, it's old, and it has stolen every blanket on the south washing lines. We don't want it slain. We just want to know that it's all right.",
+			"ending": "It was only cold. It lives behind the bakery oven now, and the bread has never been better.",
+			"length": 5,
+			"min_level": 9,
+			"danger": 3,
+			"gold": 340,
+			"reputation": 35,
+			"xp": 40,
+			"loot": {
+				"enchanted_ore": 10,
+				"legendary_herbs": 1
+			}
+		}
+	},
+	"encounters": [
+		{
+			"id": "fallen_oak",
+			"places": [
+				"forest",
+				"hills"
+			],
+			"title": "A Fallen Oak",
+			"text": "A storm has thrown a great oak across the path. Its roots stand higher than your head.",
+			"choices": [
+				{
+					"text": "Cut a way through",
+					"skills": [
+						"carpenter",
+						"miner",
+						"blacksmith_worker"
+					],
+					"odds": 0.5,
+					"win": {
+						"text": "An hour's honest work, and a stack of good timber to collect on the way home.",
+						"loot": {
+							"wood": 12
+						}
+					},
+					"lose": {
+						"text": "The trunk shifts and pins your sleeve, then your pride. It costs you some skin.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Climb over the top",
+					"skills": [
+						"hunter",
+						"explorer",
+						"forager"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "From the top you spot a hollow full of honeycomb.",
+						"loot": {
+							"wild_honey": 2
+						}
+					},
+					"lose": {
+						"text": "Wet bark. You arrive on the other side sooner than you meant to.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "wolf_eyes",
+			"places": [
+				"forest",
+				"hills"
+			],
+			"title": "Eyes in the Dusk",
+			"text": "Two green lights blink between the trees. Then four. Then more than you'd like to count.",
+			"choices": [
+				{
+					"text": "Stand tall and shout",
+					"skills": [
+						"guard",
+						"hunter"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "The pack thinks better of it. One leaves behind the boar it was dragging.",
+						"loot": {
+							"boar_meat": 2
+						}
+					},
+					"lose": {
+						"text": "They call your bluff, and you give up your supper and a boot.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Sing to them",
+					"skills": [
+						"bard",
+						"bartender"
+					],
+					"odds": 0.4,
+					"win": {
+						"text": "The lights go out, one by one, and something sighs happily in the dark.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "They're critics.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Go the long way round",
+					"skills": [],
+					"odds": 0.7,
+					"win": {
+						"text": "It takes until moonrise, but nobody is eaten."
+					},
+					"lose": {
+						"text": "The long way round has brambles.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "mushroom_ring",
+			"places": [
+				"forest",
+				"ruins"
+			],
+			"title": "The Ring of Mushrooms",
+			"text": "A perfect circle of toadstools, and faint music from the middle of it.",
+			"choices": [
+				{
+					"text": "Pick the ones outside the ring",
+					"skills": [
+						"forager",
+						"herbalist",
+						"cook"
+					],
+					"odds": 0.6,
+					"win": {
+						"text": "You take only what was offered, and the music sounds pleased.",
+						"loot": {
+							"mushroom": 5
+						}
+					},
+					"lose": {
+						"text": "One of them was inside the ring, by a hair. You sneeze glitter until evening.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Step inside",
+					"skills": [
+						"enchanter",
+						"healer",
+						"alchemist"
+					],
+					"odds": 0.3,
+					"win": {
+						"text": "You dance for one minute, or a hundred years. There are berries in your pockets that glow.",
+						"loot": {
+							"enchanted_berries": 1
+						}
+					},
+					"lose": {
+						"text": "You wake at the edge with sore feet and no memory of your left shoe.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "lost_child",
+			"places": [
+				"forest",
+				"river",
+				"hills"
+			],
+			"title": "Somebody Small",
+			"text": "A child sits on a stump, entirely calm. \"I'm not lost,\" they say. \"I'm here. It's the village that's lost.\"",
+			"choices": [
+				{
+					"text": "Find the village for them",
+					"skills": [
+						"guard",
+						"explorer",
+						"farmer",
+						"innkeeper"
+					],
+					"odds": 0.65,
+					"win": {
+						"text": "You find it. The village is very grateful and insists you take a purse, a pie and a hug.",
+						"gold": 18
+					},
+					"lose": {
+						"text": "You find the wrong village. Then the right one, much later, in the rain.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Ask them the way",
+					"skills": [],
+					"odds": 0.55,
+					"win": {
+						"text": "They know every path for miles. You've never travelled so quickly.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "They know every path for miles, and choose the one with the bog.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "troll_bridge",
+			"places": [
+				"river",
+				"hills"
+			],
+			"title": "The Toll Bridge",
+			"text": "A troll in spectacles sits by the bridge with a cash box and a hand-lettered sign: TOLL, OR RIDDLE, OR BOTH.",
+			"choices": [
+				{
+					"text": "Haggle over the toll",
+					"skills": [
+						"merchant",
+						"bartender",
+						"noble"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "By the end the troll is paying you. It isn't sure how that happened, and neither are you.",
+						"gold": 22
+					},
+					"lose": {
+						"text": "You pay the toll, the bridge levy, and a surcharge for tone.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Take the riddle",
+					"skills": [
+						"scribe",
+						"enchanter",
+						"explorer"
+					],
+					"odds": 0.4,
+					"win": {
+						"text": "\"The letter R,\" you say. The troll is delighted, and gives you a stone it has been saving.",
+						"loot": {
+							"enchanted_ore": 2
+						}
+					},
+					"lose": {
+						"text": "The answer was \"a towel\". You swim.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Wade across downstream",
+					"skills": [
+						"fisherman"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "Cold, but the shallows are full of fish.",
+						"loot": {
+							"river_fish": 3
+						}
+					},
+					"lose": {
+						"text": "The current has other plans for you.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "flooded_ford",
+			"places": [
+				"river",
+				"coast"
+			],
+			"title": "High Water",
+			"text": "The ford is gone beneath brown water, and a cart is stuck in the middle with its owner on the roof.",
+			"choices": [
+				{
+					"text": "Throw a line and pull",
+					"skills": [
+						"guard",
+						"miner",
+						"farmer",
+						"fisherman"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "Out it comes, with a cheer. The carter pays you in vegetables, having little else left.",
+						"loot": {
+							"vegetables": 6
+						}
+					},
+					"lose": {
+						"text": "The line snaps, and you all get the bath you've been putting off.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Rig a raft from the fence",
+					"skills": [
+						"carpenter",
+						"architect"
+					],
+					"odds": 0.5,
+					"win": {
+						"text": "It floats! You sell the raft to the next traveller.",
+						"gold": 20
+					},
+					"lose": {
+						"text": "It floats briefly.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "heron",
+			"places": [
+				"river"
+			],
+			"title": "The Patient Heron",
+			"text": "A heron stands on one leg and watches you as if you were late.",
+			"choices": [
+				{
+					"text": "Fish beside it, quietly",
+					"skills": [
+						"fisherman",
+						"hunter"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "It nods once towards a deep pool. There's a trout in it as long as your arm.",
+						"loot": {
+							"lake_trout": 1
+						}
+					},
+					"lose": {
+						"text": "It eats your bait, then your lunch.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Follow where it flies",
+					"skills": [
+						"forager",
+						"explorer"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "It leads you to a bank of herbs nobody has ever picked.",
+						"loot": {
+							"herbs": 5
+						}
+					},
+					"lose": {
+						"text": "It leads you into a marsh, as a joke.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "wreck",
+			"places": [
+				"coast"
+			],
+			"title": "Bones of a Ship",
+			"text": "The tide has uncovered the ribs of an old ship. Something knocks inside, in time with the waves.",
+			"choices": [
+				{
+					"text": "Search the hold",
+					"skills": [
+						"explorer",
+						"miner",
+						"carpenter"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "Barrels, bilge, and one small chest that still locks.",
+						"gold": 30
+					},
+					"lose": {
+						"text": "A plank gives way, and you're introduced to the crabs.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Wait for low tide",
+					"skills": [
+						"fisherman",
+						"scribe"
+					],
+					"odds": 0.65,
+					"win": {
+						"text": "Patience. The sea hands over a net full of fish and a very old coin.",
+						"loot": {
+							"fish": 5
+						},
+						"gold": 5
+					},
+					"lose": {
+						"text": "You wait for low tide. You've misjudged which way it was going.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "gulls",
+			"places": [
+				"coast"
+			],
+			"title": "The Parliament of Gulls",
+			"text": "Several hundred gulls stop talking and turn to look at you.",
+			"choices": [
+				{
+					"text": "Offer them your lunch",
+					"skills": [
+						"cook",
+						"innkeeper",
+						"master_cook"
+					],
+					"odds": 0.65,
+					"win": {
+						"text": "The motion is carried. They escort you along the cliff like royalty.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "They take the lunch, the bag, and the hat.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Walk through with dignity",
+					"skills": [
+						"noble",
+						"guard"
+					],
+					"odds": 0.4,
+					"win": {
+						"text": "They part before you. One of them bows, or trips.",
+						"loot": {
+							"rare_ingredients": 1
+						}
+					},
+					"lose": {
+						"text": "There is no dignity. There is only running.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "sea_cave",
+			"places": [
+				"coast",
+				"ruins"
+			],
+			"title": "The Humming Cave",
+			"text": "The cave mouth breathes in and out. Far inside, something glows blue.",
+			"choices": [
+				{
+					"text": "Follow the glow",
+					"skills": [
+						"miner",
+						"enchanter",
+						"explorer"
+					],
+					"odds": 0.4,
+					"win": {
+						"text": "The walls are studded with bright ore. You fill your pockets.",
+						"loot": {
+							"enchanted_ore": 3
+						}
+					},
+					"lose": {
+						"text": "The glow goes out. So, for a while, do you.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Gather what grows at the mouth",
+					"skills": [
+						"herbalist",
+						"alchemist",
+						"forager"
+					],
+					"odds": 0.65,
+					"win": {
+						"text": "Sea-fennel and samphire, sharp and clean.",
+						"loot": {
+							"herbs": 4
+						}
+					},
+					"lose": {
+						"text": "It stings. All of it stings.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "rockfall",
+			"places": [
+				"hills",
+				"ruins"
+			],
+			"title": "Loose Stones",
+			"text": "The slope above you clears its throat.",
+			"choices": [
+				{
+					"text": "Read the rock and pick a line",
+					"skills": [
+						"miner",
+						"architect"
+					],
+					"odds": 0.5,
+					"win": {
+						"text": "You step where the hill allows, and pry out good stone as you go.",
+						"loot": {
+							"stone": 14
+						}
+					},
+					"lose": {
+						"text": "The hill makes its point.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Run",
+					"skills": [],
+					"odds": 0.45,
+					"win": {
+						"text": "You didn't know you could run like that."
+					},
+					"lose": {
+						"text": "You could not run like that.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "shepherd",
+			"places": [
+				"hills",
+				"forest"
+			],
+			"title": "The Shepherd's Fire",
+			"text": "An old shepherd waves you over. There's a pot on the fire, and room on the log.",
+			"choices": [
+				{
+					"text": "Share a meal and a story",
+					"skills": [
+						"cook",
+						"bard",
+						"bartender",
+						"innkeeper"
+					],
+					"odds": 0.75,
+					"win": {
+						"text": "The stew is excellent and so is the company. You set off feeling ten years younger.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "The stew is a mistake.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Help bring the flock in",
+					"skills": [
+						"farmer",
+						"hunter"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "Not one sheep missing. The shepherd presses coins on you.",
+						"gold": 20
+					},
+					"lose": {
+						"text": "One sheep missing. It's on top of you.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "eagle",
+			"places": [
+				"hills"
+			],
+			"title": "The Eagle's Ledge",
+			"text": "High on the crag, something in an eagle's nest flashes in the sun.",
+			"choices": [
+				{
+					"text": "Climb for it",
+					"skills": [
+						"explorer",
+						"hunter"
+					],
+					"odds": 0.35,
+					"win": {
+						"text": "A gold brooch, older than the town. The eagle never liked it.",
+						"gold": 45
+					},
+					"lose": {
+						"text": "The eagle did like it.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Collect what has fallen below",
+					"skills": [
+						"forager",
+						"scribe"
+					],
+					"odds": 0.7,
+					"win": {
+						"text": "Feathers, bones, and a scatter of old coins.",
+						"gold": 12
+					},
+					"lose": {
+						"text": "Mostly bones.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "carved_door",
+			"places": [
+				"ruins"
+			],
+			"title": "The Carved Door",
+			"text": "A stone door is covered in letters that move when you aren't looking at them.",
+			"choices": [
+				{
+					"text": "Read it aloud",
+					"skills": [
+						"scribe",
+						"enchanter"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "\"PULL\", it says. Behind it: a dry room, and shelves of rare things in jars.",
+						"loot": {
+							"rare_ingredients": 2
+						}
+					},
+					"lose": {
+						"text": "You mispronounce a vowel, and it rains indoors.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Lift it off its hinges",
+					"skills": [
+						"blacksmith_worker",
+						"blacksmith",
+						"carpenter",
+						"architect"
+					],
+					"odds": 0.5,
+					"win": {
+						"text": "Good iron hinges, those. And behind them, coins.",
+						"gold": 28
+					},
+					"lose": {
+						"text": "It falls. Slowly, at first.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "statue",
+			"places": [
+				"ruins"
+			],
+			"title": "The Weeping Statue",
+			"text": "A marble knight kneels in the ivy with real tears on its face.",
+			"choices": [
+				{
+					"text": "Clean the moss from its eyes",
+					"skills": [
+						"healer",
+						"herbalist"
+					],
+					"odds": 0.6,
+					"win": {
+						"text": "The tears stop. A hidden drawer clicks open in the plinth.",
+						"gold": 25
+					},
+					"lose": {
+						"text": "It sneezes. Marble sneezes hurt.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Kneel beside it a while",
+					"skills": [
+						"noble",
+						"bard"
+					],
+					"odds": 0.55,
+					"win": {
+						"text": "Nothing happens, and it's exactly what you needed.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "Your knee locks.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Bottle the tears",
+					"skills": [
+						"alchemist"
+					],
+					"odds": 0.35,
+					"win": {
+						"text": "They shine like stars in the flask.",
+						"loot": {
+							"rare_herbs": 2
+						}
+					},
+					"lose": {
+						"text": "It notices.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "bandits",
+			"places": [
+				"forest",
+				"hills",
+				"ruins"
+			],
+			"title": "A Polite Robbery",
+			"text": "\"Good afternoon,\" says the masked figure. \"This is a robbery. We've a form for feedback.\"",
+			"choices": [
+				{
+					"text": "Fight them off",
+					"skills": [
+						"guard",
+						"hunter",
+						"blacksmith"
+					],
+					"odds": 0.4,
+					"win": {
+						"text": "They flee, leaving behind the afternoon's takings.",
+						"gold": 35
+					},
+					"lose": {
+						"text": "They're also polite about winning.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Offer them proper jobs",
+					"skills": [
+						"merchant",
+						"noble",
+						"innkeeper"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "Two of them cry. One gives you directions, and the whole of the loot.",
+						"gold": 20
+					},
+					"lose": {
+						"text": "They ask about holidays, and you haven't thought about holidays. It goes badly.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Hand over a purse of buttons",
+					"skills": [
+						"bard",
+						"scribe"
+					],
+					"odds": 0.5,
+					"win": {
+						"text": "By the time they've counted it, you're two hills away."
+					},
+					"lose": {
+						"text": "They collect buttons. They also collect your boots.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "orchard",
+			"places": [
+				"forest",
+				"river",
+				"ruins"
+			],
+			"title": "The Forgotten Orchard",
+			"text": "Rows of old apple trees, still bearing fruit for nobody.",
+			"choices": [
+				{
+					"text": "Pick carefully",
+					"skills": [
+						"farmer",
+						"forager",
+						"cook"
+					],
+					"odds": 0.75,
+					"win": {
+						"text": "The sweetest fruit you've ever carried home.",
+						"loot": {
+							"basic_fruit": 6
+						}
+					},
+					"lose": {
+						"text": "Wasps.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Graft a cutting to take home",
+					"skills": [
+						"herbalist",
+						"farmer"
+					],
+					"odds": 0.4,
+					"win": {
+						"text": "It takes. One day this will be worth more than the gold.",
+						"loot": {
+							"better_fruit": 3
+						}
+					},
+					"lose": {
+						"text": "You leave with a stick.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "will_o_wisp",
+			"places": [
+				"river",
+				"forest",
+				"ruins"
+			],
+			"title": "A Little Light",
+			"text": "A small blue light bobs ahead, just out of reach, and giggles.",
+			"choices": [
+				{
+					"text": "Follow it",
+					"skills": [
+						"enchanter",
+						"explorer"
+					],
+					"odds": 0.3,
+					"win": {
+						"text": "It was guarding something, and has decided you'll do instead.",
+						"loot": {
+							"enchanted_mushroom": 1
+						}
+					},
+					"lose": {
+						"text": "It leads you in a very long circle.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Catch it in a lantern",
+					"skills": [
+						"alchemist",
+						"blacksmith_worker"
+					],
+					"odds": 0.35,
+					"win": {
+						"text": "It settles, purring, and lights the way.",
+						"gold": 10,
+						"heal": 1
+					},
+					"lose": {
+						"text": "It catches you in one.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Ignore it firmly",
+					"skills": [],
+					"odds": 0.75,
+					"win": {
+						"text": "It sulks and drops a coin.",
+						"gold": 5
+					},
+					"lose": {
+						"text": "It gets into your hair.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "hot_spring",
+			"places": [
+				"hills",
+				"forest"
+			],
+			"title": "Steam Between the Rocks",
+			"text": "A pool of clear hot water, and nobody for miles.",
+			"choices": [
+				{
+					"text": "Bathe",
+					"skills": [
+						"healer",
+						"noble"
+					],
+					"odds": 0.8,
+					"win": {
+						"text": "Every ache leaves you.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "Somebody has beaten you to it, and they're a boar.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Collect the crystals at the edge",
+					"skills": [
+						"miner",
+						"alchemist"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "Bright, sharp, and humming.",
+						"loot": {
+							"enchanted_ore": 2
+						}
+					},
+					"lose": {
+						"text": "Hot. They were hot.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "pedlar",
+			"places": [
+				"forest",
+				"river",
+				"coast",
+				"hills",
+				"ruins"
+			],
+			"title": "The Pedlar at the Crossroads",
+			"text": "A pedlar sits on a trunk of curiosities. \"No refunds,\" they say, before you've spoken.",
+			"choices": [
+				{
+					"text": "Trade stories for stock",
+					"skills": [
+						"bard",
+						"scribe",
+						"merchant"
+					],
+					"odds": 0.5,
+					"win": {
+						"text": "Your story is worth a bundle of herbs and a bottle of something blue.",
+						"loot": {
+							"rare_herbs": 1,
+							"herbs": 2
+						}
+					},
+					"lose": {
+						"text": "They've heard it.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Guess what's under the cup",
+					"skills": [],
+					"odds": 0.3,
+					"win": {
+						"text": "Left. It was left!",
+						"gold": 25
+					},
+					"lose": {
+						"text": "It was never under a cup.",
+						"hurt": 0
+					}
+				},
+				{
+					"text": "Carry their trunk to the next hill",
+					"skills": [
+						"farmer",
+						"guard",
+						"miner"
+					],
+					"odds": 0.7,
+					"win": {
+						"text": "It's heavier than it looks. The payment is too.",
+						"gold": 12
+					},
+					"lose": {
+						"text": "It is much heavier than it looks.",
+						"hurt": 1
+					}
+				}
+			]
+		},
+		{
+			"id": "storm",
+			"places": [
+				"forest",
+				"river",
+				"coast",
+				"hills",
+				"ruins"
+			],
+			"title": "Weather",
+			"text": "The sky goes the colour of slate, and the first drop hits you squarely in the eye.",
+			"choices": [
+				{
+					"text": "Build a shelter",
+					"skills": [
+						"carpenter",
+						"architect",
+						"hunter"
+					],
+					"odds": 0.6,
+					"win": {
+						"text": "Dry, warm, and faintly proud of yourselves.",
+						"heal": 1
+					},
+					"lose": {
+						"text": "It was, briefly, a shelter.",
+						"hurt": 1
+					}
+				},
+				{
+					"text": "Press on through it",
+					"skills": [
+						"fisherman",
+						"guard"
+					],
+					"odds": 0.45,
+					"win": {
+						"text": "You arrive sooner than expected. The rain has washed coins out of the road.",
+						"gold": 10
+					},
+					"lose": {
+						"text": "You arrive with a cold.",
+						"hurt": 1
+					}
+				}
+			]
+		}
+	]
+}

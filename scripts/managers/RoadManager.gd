@@ -46,7 +46,16 @@ func get_road_type_at(cell: Vector2i) -> String:
 	return road_cells.get(cell, "")
 
 # Material cost (Dictionary res_id → amount) to paint one tile of this road.
-func get_road_cost(road_type: String) -> Dictionary:
+# Over the river it's a bridge, which takes real materials whatever the surface.
+const BRIDGE_COSTS: Dictionary = {
+	"dirt":  {"wood": 8},
+	"wood":  {"wood": 8},
+	"stone": {"stone": 12},
+}
+
+func get_road_cost(road_type: String, cell: Vector2i = Vector2i(9999, 9999)) -> Dictionary:
+	if MapLayout.needs_bridge(cell):
+		return BRIDGE_COSTS.get(road_type, {}).duplicate()
 	return ROAD_COSTS.get(road_type, {}).duplicate()
 
 func has_roads() -> bool:

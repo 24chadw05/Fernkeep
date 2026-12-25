@@ -16,9 +16,8 @@ extends Camera2D
 #
 # Nothing moves while the pointer is over a window: windows own the gestures.
 
-const TILE := 64
-const MIN_ZOOM := 0.35
-const MAX_ZOOM := 3.0
+const MIN_ZOOM := 0.3
+const MAX_ZOOM := 1.7
 const WHEEL_STEP := 1.12
 const FRICTION := 7.0          # momentum decay per second
 const MAX_FLING := 4000.0      # px/s cap on momentum
@@ -145,11 +144,21 @@ func zoom_at(screen_pos: Vector2, factor: float) -> void:
 func zoom_camera(factor: float) -> void:
 	zoom_at(get_viewport_rect().size / 2.0, factor)
 
-# Keep the view inside MapLayout's viewing area: a strip of forest, cliff and
-# sea around the land, never past it. Zoomed out past the area, centre on it.
+# Keep the view over the vale. The map is a diamond on screen, so the limits are
+# in grid cells; the further out you zoom, the further the middle of the view
+# stays from the northern and western edges, where the mist closes in.
 func clamp_position() -> void:
 	var half := get_viewport_rect().size / 2.0 / zoom.x
-	var lo := Vector2(MapLayout.VIEW_MIN * TILE)
-	var hi := Vector2((MapLayout.VIEW_MAX + Vector2i.ONE) * TILE)
-	position.x = (lo.x + hi.x) / 2.0 if hi.x - lo.x <= half.x * 2.0 else clampf(position.x, lo.x + half.x, hi.x - half.x)
-	position.y = (lo.y + hi.y) / 2.0 if hi.y - lo.y <= half.y * 2.0 else clampf(position.y, lo.y + half.y, hi.y - half.y)
+	var g := Iso.to_grid(position)
+	var north := minf(-55.0 + half.y / 64.0, -14.0)
+	g.x = clampf(g.x, north, 44.0)
+	g.y = clampf(g.y, north, 50.0)
+	position = Iso.to_world(g)
+
+# Glide to a place on the map.
+func glide_to(world_pos: Vector2, z: float = -1.0) -> void:
+	_velocity = Vector2.ZERO
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "position", world_pos, 0.9)
+	if z > 0.0:
+		tw.tween_property(self, "zoom", Vector2(z, z), 0.9)

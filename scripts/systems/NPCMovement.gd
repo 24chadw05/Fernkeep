@@ -1,4 +1,4 @@
-extends Node2D
+extends Walker
 
 # A citizen on the map.
 #
@@ -11,12 +11,12 @@ extends Node2D
 #
 # Citizens without a home or a job stroll the road network instead.
 
-const TILE_SIZE: int = 64
+const SHEET := "res://assets/characters/villager_%d_walk.png"
 
-var speed: float = 55.0
+var speed: float = 0.86            # cells a second
 var npc_data: NPC = null
-var arriving: bool = false   # set by GameManager for a newcomer: walk in from the forest
-var _walking_in: bool = false # on that first walk home (job or not)
+var arriving: bool = false         # set by GameManager for a newcomer: walk in from the forest
+var _walking_in: bool = false      # on that first walk home (job or not)
 
 enum Mode { WANDER, AT_HOME, TO_WORK, AT_WORK, TO_HOME }
 var mode: int = Mode.WANDER
@@ -25,37 +25,31 @@ var _dwell: float = 0.0            # time left inside a building / pausing
 var _went_off_road: bool = false   # this leg has touched grass
 var _last_cell: Vector2i = Vector2i(-99999, -99999)
 var _wander_target: Vector2 = Vector2.ZERO
-var _anim_t: float = 0.0
-const WALK_FPS := 8.0
-enum Facing { DOWN, UP, SIDE }    # rows of the walk sheet
-
-@onready var name_label: Label = $NameLabel
-@onready var sprite: Sprite2D = $Sprite
-
-func _ready() -> void:
-	if npc_data and name_label:
-		name_label.text = npc_data.first_name
-	_apply_variant()
-	_begin()
+var name_label: Label
 
 func setup(npc: NPC) -> void:
 	npc_data = npc
-	if name_label:
-		name_label.text = npc.first_name
-	_apply_variant()
 
-# Each citizen gets a stable villager look derived from their id. The walk
-# sheet is 4 frames across; rows are walking down, up and sideways (right,
-# mirrored for left).
-func _apply_variant() -> void:
-	if npc_data == null or sprite == null:
+func _ready() -> void:
+	if npc_data == null:
 		return
-	var tex: Texture2D = load("res://assets/sprites/walk/villager_%d.png" % npc_data.look_index())
-	if tex:
-		sprite.texture = tex
-		sprite.hframes = 4
-		sprite.vframes = 3
-		sprite.frame = 0
+	var h := absi(npc_data.id.hash())
+	lane = Vector2(((h % 100) / 100.0 - 0.5) * 0.36, ((h / 100 % 100) / 100.0 - 0.5) * 0.36)
+	speed *= 0.92 + (h % 17) * 0.01
+	make_sprite(SHEET % npc_data.look_index(), 8, true, Vector2(32, 70), Vector2(34, 17))
+	name_label = Label.new()
+	name_label.text = npc_data.first_name
+	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.add_theme_color_override("font_color", Color(1.0, 0.97, 0.9))
+	name_label.add_theme_color_override("font_outline_color", Color(0.16, 0.1, 0.07, 0.85))
+	name_label.add_theme_constant_override("outline_size", 6)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.position = Vector2(-60, -90)
+	name_label.size = Vector2(120, 20)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(name_label)
+	add_to_group("citizen_node")
+	_begin()
 
 # ── the routine ───────────────────────────────────────────────────────────────
 
@@ -71,7 +65,7 @@ func _commutes() -> bool:
 func _begin() -> void:
 	if arriving:
 		arriving = false
-		position = _cell_center(MapLayout.forest_gate())
+		place_cell(MapLayout.forest_gate())
 		var home := _home()
 		if home:
 			_start_leg(home, Mode.TO_HOME)
@@ -80,29 +74,40 @@ func _begin() -> void:
 				return
 		# No home yet: just walk into town and look around.
 		mode = Mode.WANDER
-		_wander_target = _cell_center(MapLayout.ENTRANCE + Vector2i(0, 4))
+		_wander_target = Vector2(MapLayout.ENTRANCE) + Vector2(0.5, 4.5)
 		return
 	if _commutes():
 		# Start the day at home, staggered so the whole town doesn't leave at once.
-		position = _cell_center(MapManager.door_cell(_home()))
+		place_cell(MapManager.door_cell(_home()))
 		_enter(Mode.AT_HOME, randf_range(1.0, 12.0))
 	else:
 		_snap_to_road()
 		mode = Mode.WANDER
-		_wander_target = position
+		_wander_target = grid_pos
 
 func _enter(new_mode: int, dwell: float) -> void:
-	_settle()
+	stand()
 	mode = new_mode
 	_dwell = dwell
 	_set_indoors(new_mode == Mode.AT_HOME or new_mode == Mode.AT_WORK)
 
 func _set_indoors(inside: bool) -> void:
-	visible = not inside
+	if is_inside_tree() and visible == inside:
+		var tw := create_tween()
+		if inside:
+			tw.tween_property(self, "modulate:a", 0.0, 0.25)
+			tw.tween_callback(func(): visible = false)
+		else:
+			visible = true
+			modulate.a = 0.0
+			tw.tween_property(self, "modulate:a", 1.0, 0.25)
 
 func _process(delta: float) -> void:
 	if npc_data == null:
 		return
+	if name_label:
+		var cam := get_viewport().get_camera_2d()
+		name_label.visible = cam != null and cam.zoom.x > 0.85
 	# The citizen's life can change under us (hired, fired, moved house).
 	if mode == Mode.WANDER and _commutes():
 		_begin()
@@ -112,7 +117,7 @@ func _process(delta: float) -> void:
 		_path.clear()
 		mode = Mode.WANDER
 		_snap_to_road()
-		_wander_target = position
+		_wander_target = grid_pos
 		return
 
 	match mode:
@@ -130,9 +135,7 @@ func _process(delta: float) -> void:
 			_wander(delta)
 
 func _start_leg(dest: PlacedBuilding, leg_mode: int) -> void:
-	var from := _world_to_cell(position)
-	var to := MapManager.door_cell(dest)
-	_path = MapManager.find_path(from, to)
+	_path = MapManager.find_path(cell(), MapManager.door_cell(dest))
 	_went_off_road = false
 	_last_cell = Vector2i(-99999, -99999)
 	if _path.is_empty():
@@ -158,15 +161,8 @@ func _walk_path(delta: float) -> void:
 		if not MapManager.is_road_like(next_cell):
 			_went_off_road = true
 			MapManager.add_wear(next_cell)
-	var target := _cell_center(next_cell)
-	var dir := target - position
-	var step := speed * delta
-	_animate(delta, dir)
-	if dir.length() <= step:
-		position = target
+	if step_to(Vector2(next_cell) + Vector2(0.5, 0.5), speed, delta):
 		_path.pop_front()
-	else:
-		position += dir.normalized() * step
 
 # Record how this commute went; the happiness hit follows the flag.
 func _finish_leg(off_road: bool) -> void:
@@ -174,54 +170,35 @@ func _finish_leg(off_road: bool) -> void:
 		npc_data.offroad_commute = off_road
 		npc_data.calculate_happiness()
 
-# ── wandering (no home or no job) — roads only, as before ─────────────────────
+# ── wandering (no home or no job) — roads only ────────────────────────────────
 
 func _wander(delta: float) -> void:
 	if _dwell > 0.0:
 		_dwell -= delta
 		return
-	var dir := _wander_target - position
-	if dir.length() < 4.0:
-		_settle()
-		_dwell = randf_range(2.0, 5.0)
+	if step_to(_wander_target, speed * 0.6, delta, 7.0):
+		if randf() < 0.3:
+			stand()
+			_dwell = randf_range(2.0, 6.0)
 		_pick_wander_target()
-		return
-	position += dir.normalized() * speed * 0.6 * delta
-	_animate(delta, dir, 0.6)
 
-# Face the way we're going and step through the walk cycle.
-func _animate(delta: float, dir: Vector2, pace: float = 1.0) -> void:
-	if sprite == null or sprite.hframes < 4:
-		return
-	var row: int = Facing.SIDE
-	if absf(dir.y) > absf(dir.x):
-		row = Facing.DOWN if dir.y > 0 else Facing.UP
-	sprite.flip_h = row == Facing.SIDE and dir.x < 0
-	_anim_t += delta * WALK_FPS * pace
-	sprite.frame = row * 4 + int(_anim_t) % 4
-
-# Standing still: the first frame of whichever way we were facing.
-func _settle() -> void:
-	if sprite and sprite.hframes >= 4:
-		sprite.frame = (sprite.frame / 4) * 4
-	_anim_t = 0.0
-
+var _prev_cell := Vector2i(-99999, -99999)
 func _pick_wander_target() -> void:
-	var cur := _world_to_cell(position)
+	var cur := cell()
 	if not RoadManager.is_road(cur):
 		var near = RoadManager.nearest_road_cell(cur)
-		_wander_target = position if near == null else _cell_center(near)
+		_wander_target = grid_pos if near == null else Vector2(near) + Vector2(0.5, 0.5)
 		return
-	var neighbours: Array = RoadManager.road_neighbours(cur)
-	_wander_target = position if neighbours.is_empty() else _cell_center(neighbours[randi() % neighbours.size()])
+	# keep going the same way rather than shuffling back and forth
+	var ways: Array = RoadManager.road_neighbours(cur)
+	if ways.size() > 1:
+		ways.erase(_prev_cell)
+	_prev_cell = cur
+	_wander_target = grid_pos if ways.is_empty() else Vector2(ways[randi() % ways.size()]) + Vector2(0.5, 0.5)
 
 func _snap_to_road() -> void:
-	var near = RoadManager.nearest_road_cell(_world_to_cell(position))
+	var near = RoadManager.nearest_road_cell(cell())
+	if near != null and grid_pos == Vector2.ZERO:
+		near = RoadManager.random_road_cell()
 	if near != null:
-		position = _cell_center(near)
-
-func _world_to_cell(p: Vector2) -> Vector2i:
-	return Vector2i(int(floor(p.x / TILE_SIZE)), int(floor(p.y / TILE_SIZE)))
-
-func _cell_center(c: Vector2i) -> Vector2:
-	return Vector2(c.x * TILE_SIZE + TILE_SIZE / 2.0, c.y * TILE_SIZE + TILE_SIZE / 2.0)
+		place_cell(near)

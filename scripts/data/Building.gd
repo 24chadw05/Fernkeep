@@ -12,6 +12,7 @@ var is_active: bool = true
 var sprite_path: String = ""  # chosen variant; "" falls back to SPRITE_MAP in BuildingNode
 var menu: Array = []  # dish ids on this tavern's menu (tavern buildings only)
 var specialization: String = ""  # T3L3 tavern branch: see SPECIALIZATIONS
+var furnishings: Array = []  # ids from data/interiors.json (see InteriorManager)
 var taskmaster_cut: float = 0.01  # guild hall: Taskmaster's cut of each deal (1%-10%, raised via promotion)
 
 # The GDD's Tier-3 tavern branch: stay a (grander) tavern, or specialize
@@ -20,25 +21,25 @@ const SPECIALIZATIONS: Dictionary = {
 	"grand_tavern": {
 		"label": "Grand Tavern", "cuisine": "",
 		"income_mult": 1.25, "menu_bonus": 2,
-		"sprite": "res://assets/buildings/Grand_Tavern.png",
+		"sprite": "res://assets/buildings/grand_tavern.png",
 		"blurb": "+25% income and 2 extra menu slots — the biggest common room in the vale.",
 	},
 	"hearthfire_grill": {
 		"label": "Hearthfire Grill", "cuisine": "hearth",
 		"income_mult": 1.4, "menu_bonus": 0,
-		"sprite": "res://assets/buildings/Restaurant.png",
+		"sprite": "res://assets/buildings/restaurant_grill.png",
 		"blurb": "+40% income. Meat & fish dishes earn +25% gold and double reputation.",
 	},
 	"verdant_table": {
 		"label": "The Verdant Table", "cuisine": "verdant",
 		"income_mult": 1.4, "menu_bonus": 0,
-		"sprite": "res://assets/buildings/Restaurant.png",
+		"sprite": "res://assets/buildings/restaurant_verdant.png",
 		"blurb": "+40% income. Garden & forage dishes earn +25% gold and double reputation.",
 	},
 	"enchanted_bistro": {
 		"label": "Enchanted Bistro", "cuisine": "enchanted",
 		"income_mult": 1.4, "menu_bonus": 0,
-		"sprite": "res://assets/buildings/Restaurant.png",
+		"sprite": "res://assets/buildings/restaurant_bistro.png",
 		"blurb": "+40% income. Enchanted dishes earn +25% gold and double reputation.",
 	},
 }
@@ -142,7 +143,7 @@ func get_upgrade_cost() -> float:
 	var level_data = DataManager.get_building_level_data(building_id, next_tier, next_level)
 	if level_data.is_empty():
 		return -1.0  # single-level buildings (decor) have nothing to upgrade to
-	return float(level_data.get("gold_cost", 0.0)) * QuestManager.get_cost_multiplier()
+	return float(level_data.get("gold_cost", 0.0)) * QuestManager.get_cost_multiplier() * (1.0 - PrestigeManager.perk("upgrade_discount"))
 
 func to_dict() -> Dictionary:
 	return {
@@ -158,6 +159,7 @@ func to_dict() -> Dictionary:
 		"menu": menu.duplicate(),
 		"specialization": specialization,
 		"taskmaster_cut": taskmaster_cut,
+		"furnishings": furnishings.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -174,3 +176,4 @@ func from_dict(data: Dictionary) -> void:
 	menu = data.get("menu", []).duplicate()
 	specialization = str(data.get("specialization", ""))
 	taskmaster_cut = float(data.get("taskmaster_cut", 0.01))
+	furnishings = data.get("furnishings", []).duplicate()

@@ -1,0 +1,599 @@
+{
+	"house": {
+		"name": "Cottage",
+		"items": [
+			{
+				"id": "hearth",
+				"name": "Stone Hearth",
+				"blurb": "A fire to come home to.",
+				"level": 2,
+				"gold": 120,
+				"resources": {
+					"stone": 12
+				},
+				"effect": {
+					"comfort": 2
+				}
+			},
+			{
+				"id": "table",
+				"name": "Supper Table",
+				"blurb": "Room for four and an argument.",
+				"level": 2,
+				"gold": 140,
+				"resources": {
+					"wood": 12
+				},
+				"effect": {
+					"comfort": 1,
+					"income": 0.05
+				}
+			},
+			{
+				"id": "bed",
+				"name": "Four-Poster Bed",
+				"blurb": "Curtains, a quilt, and no draughts.",
+				"level": 3,
+				"gold": 260,
+				"resources": {
+					"wood": 20
+				},
+				"effect": {
+					"comfort": 2
+				}
+			},
+			{
+				"id": "armchair",
+				"name": "Reading Corner",
+				"blurb": "The chair everybody fights over.",
+				"level": 3,
+				"gold": 240,
+				"resources": {
+					"wood": 10
+				},
+				"effect": {
+					"comfort": 1,
+					"income": 0.05
+				}
+			},
+			{
+				"id": "books",
+				"name": "Bookshelf",
+				"blurb": "Mostly recipes. Some of them are spells.",
+				"level": 4,
+				"gold": 420,
+				"resources": {
+					"wood": 24
+				},
+				"effect": {
+					"comfort": 1,
+					"xp_gain_bonus": 0.03
+				}
+			},
+			{
+				"id": "plants",
+				"name": "Window Garden",
+				"blurb": "Somebody waters these. Nobody knows who.",
+				"level": 5,
+				"gold": 520,
+				"resources": {
+					"herbs": 6
+				},
+				"effect": {
+					"comfort": 2,
+					"city_happiness_bonus": 1
+				}
+			}
+		]
+	},
+	"tavern": {
+		"name": "Common Room",
+		"items": [
+			{
+				"id": "hearth",
+				"name": "Great Hearth",
+				"blurb": "Big enough to roast an ox, or dry a whole road-crew.",
+				"level": 2,
+				"gold": 260,
+				"resources": {
+					"stone": 20
+				},
+				"effect": {
+					"income": 0.06
+				}
+			},
+			{
+				"id": "longtable",
+				"name": "Feasting Table",
+				"blurb": "Strangers sit down at it. Friends get up.",
+				"level": 2,
+				"gold": 320,
+				"resources": {
+					"wood": 24
+				},
+				"effect": {
+					"income": 0.08
+				}
+			},
+			{
+				"id": "kegs",
+				"name": "Wall of Kegs",
+				"blurb": "Four ales, and one that nobody admits to brewing.",
+				"level": 3,
+				"gold": 480,
+				"resources": {
+					"wood": 30
+				},
+				"effect": {
+					"income": 0.08
+				}
+			},
+			{
+				"id": "stage",
+				"name": "Minstrel's Stage",
+				"blurb": "A lute, a drum, and all the courage you can borrow.",
+				"level": 4,
+				"gold": 800,
+				"resources": {
+					"wood": 36
+				},
+				"effect": {
+					"comfort": 2,
+					"arrival_chance_bonus": 0.05
+				}
+			},
+			{
+				"id": "trophies",
+				"name": "Adventurers' Wall",
+				"blurb": "Every scratch on that shield has a story.",
+				"level": 5,
+				"gold": 1100,
+				"resources": {
+					"wood": 16,
+					"stone": 16
+				},
+				"effect": {
+					"reputation": 0.5,
+					"comfort": 1
+				}
+			},
+			{
+				"id": "chandelier",
+				"name": "Wagon-Wheel Chandelier",
+				"blurb": "Eight candles, and no two of them agree.",
+				"level": 6,
+				"gold": 1600,
+				"resources": {
+					"wood": 20,
+					"enchanted_ore": 3
+				},
+				"effect": {
+					"income": 0.1,
+					"comfort": 1
+				}
+			}
+		]
+	},
+	"market": {
+		"name": "Trading Floor",
+		"items": [
+			{
+				"id": "spices",
+				"name": "Spice Shelves",
+				"blurb": "Sneeze towards the door, please.",
+				"level": 2,
+				"gold": 280,
+				"resources": {
+					"wood": 16
+				},
+				"effect": {
+					"income": 0.06
+				}
+			},
+			{
+				"id": "cloth",
+				"name": "Bolts of Cloth",
+				"blurb": "Every colour, and one that hasn't been named.",
+				"level": 2,
+				"gold": 320,
+				"resources": {
+					"wood": 18
+				},
+				"effect": {
+					"income": 0.06
+				}
+			},
+			{
+				"id": "scales",
+				"name": "Honest Scales",
+				"blurb": "Checked by the guild every spring.",
+				"level": 3,
+				"gold": 500,
+				"resources": {
+					"stone": 10
+				},
+				"effect": {
+					"market_sell_bonus": 0.04
+				}
+			},
+			{
+				"id": "larder",
+				"name": "Hanging Larder",
+				"blurb": "Hams, cheeses, and a queue.",
+				"level": 4,
+				"gold": 760,
+				"resources": {
+					"wood": 24
+				},
+				"effect": {
+					"income": 0.08
+				}
+			},
+			{
+				"id": "fish",
+				"name": "Ice Counter",
+				"blurb": "This morning's catch, still looking surprised.",
+				"level": 5,
+				"gold": 980,
+				"resources": {
+					"stone": 24
+				},
+				"effect": {
+					"income": 0.08
+				}
+			},
+			{
+				"id": "curios",
+				"name": "Cabinet of Curios",
+				"blurb": "Nothing here is cursed. Probably.",
+				"level": 6,
+				"gold": 1500,
+				"resources": {
+					"enchanted_ore": 4
+				},
+				"effect": {
+					"market_sell_bonus": 0.05,
+					"reputation": 0.5
+				}
+			}
+		]
+	},
+	"guild_hall": {
+		"name": "Guild Chamber",
+		"items": [
+			{
+				"id": "maptable",
+				"name": "War Table",
+				"blurb": "The whole vale, and a few places that aren't there yet.",
+				"level": 2,
+				"gold": 520,
+				"resources": {
+					"wood": 24
+				},
+				"effect": {
+					"xp_gain_bonus": 0.05
+				}
+			},
+			{
+				"id": "banners",
+				"name": "Guild Banners",
+				"blurb": "One for each company that signed the book.",
+				"level": 2,
+				"gold": 460,
+				"resources": {
+					"wood": 8
+				},
+				"effect": {
+					"reputation": 0.5
+				}
+			},
+			{
+				"id": "weapons",
+				"name": "Weapon Wall",
+				"blurb": "Mostly ceremonial. Mostly.",
+				"level": 3,
+				"gold": 700,
+				"resources": {
+					"enchanted_ore": 2
+				},
+				"effect": {
+					"comfort": 2
+				}
+			},
+			{
+				"id": "armour",
+				"name": "Founders' Armour",
+				"blurb": "It salutes, if you're the last to leave.",
+				"level": 4,
+				"gold": 1000,
+				"resources": {
+					"enchanted_ore": 4
+				},
+				"effect": {
+					"reputation": 0.5
+				}
+			},
+			{
+				"id": "strongbox",
+				"name": "Strongboxes",
+				"blurb": "Three keys, held by three people who don't get on.",
+				"level": 5,
+				"gold": 1300,
+				"resources": {
+					"stone": 20
+				},
+				"effect": {
+					"income_bonus": 0.02
+				}
+			},
+			{
+				"id": "statue",
+				"name": "Golden Champion",
+				"blurb": "Nobody remembers who it is. Everyone has a theory.",
+				"level": 6,
+				"gold": 2200,
+				"resources": {
+					"stone": 30,
+					"enchanted_ore": 8
+				},
+				"effect": {
+					"reputation": 1,
+					"arrival_quality_bonus": 1
+				}
+			}
+		]
+	},
+	"blacksmith": {
+		"name": "Forge",
+		"items": [
+			{
+				"id": "tools",
+				"name": "Tool Wall",
+				"blurb": "Everything in its place, and don't touch any of it.",
+				"level": 2,
+				"gold": 300,
+				"resources": {
+					"wood": 12
+				},
+				"effect": {
+					"income": 0.08
+				}
+			},
+			{
+				"id": "trough",
+				"name": "Quenching Trough",
+				"blurb": "The best sound in the vale.",
+				"level": 2,
+				"gold": 260,
+				"resources": {
+					"wood": 14
+				},
+				"effect": {
+					"comfort": 2
+				}
+			},
+			{
+				"id": "bellows",
+				"name": "Great Bellows",
+				"blurb": "It breathes. So does the smith, now.",
+				"level": 3,
+				"gold": 520,
+				"resources": {
+					"wood": 20
+				},
+				"effect": {
+					"income": 0.1
+				}
+			},
+			{
+				"id": "grindstone",
+				"name": "Grindstone",
+				"blurb": "For edges, and for thinking.",
+				"level": 4,
+				"gold": 760,
+				"resources": {
+					"stone": 24
+				},
+				"effect": {
+					"income": 0.08
+				}
+			},
+			{
+				"id": "armoury",
+				"name": "Display Armour",
+				"blurb": "Never worn. Often admired.",
+				"level": 5,
+				"gold": 1200,
+				"resources": {
+					"enchanted_ore": 5
+				},
+				"effect": {
+					"reputation": 0.5
+				}
+			},
+			{
+				"id": "runes",
+				"name": "Rune Anvil",
+				"blurb": "It rings a half-tone higher in moonlight.",
+				"level": 6,
+				"gold": 2000,
+				"resources": {
+					"enchanted_ore": 10
+				},
+				"effect": {
+					"productivity_bonus": 0.04
+				}
+			}
+		]
+	},
+	"magic_tower": {
+		"name": "Sanctum",
+		"items": [
+			{
+				"id": "library",
+				"name": "Grimoire Library",
+				"blurb": "Please return books to the correct century.",
+				"level": 2,
+				"gold": 600,
+				"resources": {
+					"wood": 24
+				},
+				"effect": {
+					"xp_gain_bonus": 0.05
+				}
+			},
+			{
+				"id": "alchemy",
+				"name": "Alchemist's Bench",
+				"blurb": "Label everything. Then believe the labels.",
+				"level": 2,
+				"gold": 640,
+				"resources": {
+					"wood": 16
+				},
+				"effect": {
+					"income": 0.1
+				}
+			},
+			{
+				"id": "circle",
+				"name": "Summoning Circle",
+				"blurb": "It only ever summons Gerald.",
+				"level": 3,
+				"gold": 900,
+				"resources": {
+					"herbs": 10
+				},
+				"effect": {
+					"rare_find_chance_bonus": 0.02
+				}
+			},
+			{
+				"id": "crystals",
+				"name": "Crystal Garden",
+				"blurb": "They grow towards whoever is kindest.",
+				"level": 4,
+				"gold": 1200,
+				"resources": {
+					"enchanted_ore": 6
+				},
+				"effect": {
+					"comfort": 2,
+					"income": 0.08
+				}
+			},
+			{
+				"id": "orrery",
+				"name": "Orrery",
+				"blurb": "It has one planet too many, and won't discuss it.",
+				"level": 5,
+				"gold": 1700,
+				"resources": {
+					"enchanted_ore": 8
+				},
+				"effect": {
+					"farm_yield_bonus": 0.05
+				}
+			},
+			{
+				"id": "telescope",
+				"name": "Star Telescope",
+				"blurb": "Last week a star waved back.",
+				"level": 6,
+				"gold": 2400,
+				"resources": {
+					"enchanted_ore": 10
+				},
+				"effect": {
+					"reputation": 1,
+					"rare_find_chance_bonus": 0.02
+				}
+			}
+		]
+	},
+	"town_hall": {
+		"name": "Great Hall",
+		"items": [
+			{
+				"id": "carpet",
+				"name": "Grand Carpet",
+				"blurb": "It makes every petition feel important.",
+				"level": 2,
+				"gold": 400,
+				"resources": {
+					"wood": 6
+				},
+				"effect": {
+					"reputation": 0.3
+				}
+			},
+			{
+				"id": "banners",
+				"name": "Heraldry",
+				"blurb": "A fern, on a field of whatever cloth was cheapest.",
+				"level": 2,
+				"gold": 450,
+				"resources": {
+					"wood": 8
+				},
+				"effect": {
+					"city_happiness_bonus": 1
+				}
+			},
+			{
+				"id": "records",
+				"name": "Hall of Records",
+				"blurb": "Births, deeds, and one long quarrel about a fence.",
+				"level": 3,
+				"gold": 800,
+				"resources": {
+					"wood": 24
+				},
+				"effect": {
+					"income_bonus": 0.02
+				}
+			},
+			{
+				"id": "throne",
+				"name": "Founder's Chair",
+				"blurb": "It isn't a throne. Everyone calls it the throne.",
+				"level": 4,
+				"gold": 1300,
+				"resources": {
+					"wood": 20,
+					"stone": 10
+				},
+				"effect": {
+					"reputation": 0.5
+				}
+			},
+			{
+				"id": "model",
+				"name": "Model of the Town",
+				"blurb": "Every new roof gets added by hand.",
+				"level": 5,
+				"gold": 1800,
+				"resources": {
+					"wood": 20
+				},
+				"effect": {
+					"city_happiness_bonus": 2
+				}
+			},
+			{
+				"id": "treasury",
+				"name": "Treasury Chests",
+				"blurb": "Counted nightly, for the pleasure of it.",
+				"level": 6,
+				"gold": 2800,
+				"resources": {
+					"stone": 30,
+					"enchanted_ore": 6
+				},
+				"effect": {
+					"income_bonus": 0.04
+				}
+			}
+		]
+	}
+}

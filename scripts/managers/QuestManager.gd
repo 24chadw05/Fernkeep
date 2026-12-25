@@ -7,11 +7,14 @@ extends Node
 signal quest_started(quest: Dictionary)
 signal quest_completed(quest: Dictionary)
 signal quest_progress(quest_id: String)
+signal choice_pending(quest_id: String)   # a story has reached a decision
 
 # quest_id → {"activated_day": int, "baseline_earned": float, "baseline_spent": float,
 #             "counters": {objective_id: float}}
 var active_quests: Dictionary = {}
 var completed_quests: Array = []
+var pending_choices: Array = []         # finished stories waiting for the player's answer
+var choices_made: Dictionary = {}       # quest_id → index of the answer given
 var permanent_unlocks: Array = []       # flags like "passive_trade_route"
 var building_cost_reduction: float = 0.0  # from city_bonus rewards (e.g. blacksmith chain)
 
@@ -35,6 +38,9 @@ func _connect_late_signals() -> void:
 	ForageManager.foraged.connect(_on_foraged)
 	FishingManager.fish_caught.connect(_on_foraged)
 	CaravanManager.caravan_trade.connect(_on_trade_completed)
+	AdventureManager.adventure_finished.connect(func(r): if r.done: _credit_counter(["adventure"], func(_o): return true, 1.0))
+	InteriorManager.furnished.connect(func(_b, _i): _check_all())
+	RoadManager.road_painted.connect(func(_c, _t): _check_active_objectives())
 
 func _on_foraged(resource_id: String, amount: int) -> void:
 	if active_quests.is_empty():
@@ -167,7 +173,16 @@ func get_objective_progress(quest_id: String, objective: Dictionary) -> Dictiona
 		"wait":
 			result.target = float(objective.get("duration_days", 1))
 			result.current = float(TimeManager.current_day - int(state.get("activated_day", 0)))
-		"gather", "produce", "serve_dish", "cook", "craft_potion", "accept_arrival", "trade":
+		"roads":
+			result.target = float(objective.get("count", 1))
+			result.current = float(RoadManager.road_cells.size())
+		"decor":
+			result.target = float(objective.get("count", 1))
+			result.current = float(BuildingManager.placed_buildings.filter(func(b): return b.get_data().get("category", "") == "decor").size())
+		"furnish":
+			result.target = float(objective.get("count", 1))
+			result.current = float(_count_furnishings(str(objective.get("building", "")), str(objective.get("item", ""))))
+		"adventure", "gather", "produce", "serve_dish", "cook", "craft_potion", "accept_arrival", "trade":
 			result.target = float(objective.get("count", 1))
 			result.current = float(counters.get(obj_id, 0.0))
 		_:
@@ -176,6 +191,13 @@ func get_objective_progress(quest_id: String, objective: Dictionary) -> Dictiona
 
 	result.done = result.supported and result.current >= result.target
 	return result
+
+func _count_furnishings(building_id: String, item_id: String) -> int:
+	var n := 0
+	for b in BuildingManager.placed_buildings:
+		if building_id == "" or b.building_id == building_id:
+			n += b.furnishings.size() if item_id == "" else b.furnishings.count(item_id)
+	return n
 
 func _count_assigned(objective: Dictionary) -> int:
 	var building_type = str(objective.get("building", ""))
@@ -305,11 +327,35 @@ func _complete_quest(quest_id: String, quest: Dictionary) -> void:
 	_apply_rewards(quest.get("rewards", {}), quest)
 	ProgressionManager.reward_xp("quest_completed")
 	emit_signal("quest_completed", quest)
+	if not quest.get("choices", []).is_empty():
+		pending_choices.append(quest_id)
+		choice_pending.emit(quest_id)
 	SignalBus.show_notification.emit("Quest complete: %s!" % quest.get("name", quest_id))
 	print("[QuestManager] Completed: %s" % quest_id)
 	RecipeManager.refresh_unlocks()
 	# Completing a quest may satisfy the trigger of the next in the chain
 	_activate_eligible_quests()
+
+# Answer a story. Each choice carries rewards of its own, on top of the quest's.
+func choose(quest_id: String, index: int) -> Dictionary:
+	if not (quest_id in pending_choices):
+		return {}
+	var quest := DataManager.get_quest(quest_id)
+	var choices: Array = quest.get("choices", [])
+	if index < 0 or index >= choices.size():
+		return {}
+	pending_choices.erase(quest_id)
+	choices_made[quest_id] = index
+	_apply_rewards(choices[index].get("rewards", {}), quest)
+	return choices[index]
+
+# The citizen a story belongs to: whoever in town has the trade.
+func get_speaker(quest: Dictionary) -> NPC:
+	var skill := str(quest.get("npc_archetype", ""))
+	for c in CitizenManager.citizens:
+		if skill != "" and c.good_skill == skill:
+			return c
+	return null
 
 func _apply_rewards(rewards: Dictionary, quest: Dictionary) -> void:
 	var quest_name = quest.get("name", "Quest")
@@ -362,6 +408,8 @@ func _apply_rewards(rewards: Dictionary, quest: Dictionary) -> void:
 func reset() -> void:
 	active_quests.clear()
 	completed_quests.clear()
+	pending_choices.clear()
+	choices_made.clear()
 	permanent_unlocks.clear()
 	building_cost_reduction = 0.0
 
@@ -369,6 +417,8 @@ func to_dict() -> Dictionary:
 	return {
 		"active_quests": active_quests.duplicate(true),
 		"completed_quests": completed_quests.duplicate(),
+		"pending_choices": pending_choices.duplicate(),
+		"choices_made": choices_made.duplicate(),
 		"permanent_unlocks": permanent_unlocks.duplicate(),
 		"building_cost_reduction": building_cost_reduction,
 	}
@@ -376,5 +426,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	active_quests = data.get("active_quests", {}).duplicate(true)
 	completed_quests = data.get("completed_quests", []).duplicate()
+	pending_choices = data.get("pending_choices", []).filter(func(q): return not DataManager.get_quest(q).is_empty())
+	choices_made = data.get("choices_made", {}).duplicate()
 	permanent_unlocks = data.get("permanent_unlocks", []).duplicate()
 	building_cost_reduction = float(data.get("building_cost_reduction", 0.0))

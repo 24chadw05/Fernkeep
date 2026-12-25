@@ -3,10 +3,9 @@ extends Node
 const SLOT_COUNT = 3
 const LEGACY_SAVE = "user://fernkeep_save.json"
 const SETTINGS_PATH = "user://fernkeep_settings.json"
-const CURRENT_VERSION = 19
-# Saves older than this were built on the old 250x250 map, which no longer
-# exists; they're set aside (never deleted) and the slot starts a new town.
-const FIRST_NEW_MAP_VERSION = 19
+const CURRENT_VERSION = 20
+# Saves older than this were built on earlier maps, which no longer exist; they're set aside (never deleted) and the slot starts a new town.
+const FIRST_NEW_MAP_VERSION = 20
 
 var active_slot: int = 1
 var pending_new_game: bool = false
@@ -160,6 +159,8 @@ func save(slot: int = -1, is_autosave: bool = false) -> void:
 		"news": NewsManager.to_dict(),
 		"cooking": CookingManager.to_dict(),
 		"tutorial": TutorialManager.to_dict(),
+		"stall": StallManager.to_dict(),
+		"adventures": AdventureManager.to_dict(),
 		"map": MapManager.to_dict(),
 	}
 	if _write_atomically(get_slot_path(s), JSON.stringify(data, "\t")):
@@ -217,10 +218,12 @@ func load_game(slot: int = -1) -> bool:
 	var version = int(data.get("version", 1))
 	if version < FIRST_NEW_MAP_VERSION:
 		var aside: String = path + ".old-map-v%d" % version
+		while FileAccess.file_exists(aside) or FileAccess.file_exists(aside + ".bak"):
+			aside += "-again"
 		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(aside)
 			DirAccess.rename_absolute(path, aside)
-		DirAccess.remove_absolute(path + ".bak")   # the .bak is the same old-map city
+		if FileAccess.file_exists(path + ".bak"):
+			DirAccess.rename_absolute(path + ".bak", aside + ".bak")
 		push_warning("[SaveManager] Slot %d is from the old map (v%d); kept as %s." % [s, version, aside])
 		rejected_old_save = true
 		return false
@@ -302,6 +305,8 @@ func load_game(slot: int = -1) -> bool:
 	NewsManager.from_dict(data.get("news", {}))
 	CookingManager.from_dict(data.get("cooking", {}))
 	TutorialManager.from_dict(data.get("tutorial", {}))
+	StallManager.from_dict(data.get("stall", {}))
+	AdventureManager.from_dict(data.get("adventures", {}))
 	MapManager.from_dict(data.get("map", {}))
 
 	print("[SaveManager] Loaded slot %d (v%d → v%d)." % [s, version, CURRENT_VERSION])

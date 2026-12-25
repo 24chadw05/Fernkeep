@@ -1,6 +1,5 @@
 extends Node2D
 
-const TILE_SIZE   = 64
 const DRAG_THRESHOLD = 8.0  # screen pixels before a press becomes a drag
 
 var grid: Dictionary = {}
@@ -44,13 +43,12 @@ var is_road_erase_mode: bool = false
 var _road_erasing: bool = false  # true while left mouse held in erase mode
 
 # Colours
-var grid_color:    Color = Color(0.35, 0.35, 0.35, 0.22)
-var valid_color:   Color = Color(0.0,  1.0,  0.0,  0.30)
-var invalid_color: Color = Color(1.0,  0.0,  0.0,  0.30)
+var valid_color:   Color = Color(0.45, 0.95, 0.40, 0.38)
+var invalid_color: Color = Color(0.95, 0.25, 0.20, 0.42)
 # Placeable, but nothing connects it to a road yet: its workers will cross the
 # grass (and be unhappy about it) until the player builds one.
-var no_road_color: Color = Color(1.0,  0.72, 0.1,  0.34)
-var road_preview_color: Color = Color(0.60, 0.42, 0.18, 0.50)
+var no_road_color: Color = Color(1.0,  0.76, 0.25, 0.42)
+var road_preview_color: Color = Color(0.95, 0.85, 0.55, 0.45)
 var road_erase_color:   Color = Color(1.0,  0.15, 0.15, 0.55)
 
 signal building_moved(building: PlacedBuilding, old_origin: Vector2i)
@@ -76,78 +74,74 @@ func _ready() -> void:
 	)
 
 # ── Drawing ───────────────────────────────────────────────────────────────────
+# The grid itself is drawn by the ground shader (World.show_grid); this node only
+# lays the coloured footprint on the ground and stands a ghost of the building on it.
+
+var _ghost: BuildingNode = null
+var _ghost_key: String = ""
+
+func _overlay_on() -> bool:
+	return grid_visible or is_build_mode or is_road_mode or is_road_erase_mode or (drag_building != null and drag_confirmed)
 
 func _draw() -> void:
-	var show_overlay = grid_visible or is_build_mode or is_road_mode or is_road_erase_mode or (drag_building != null and drag_confirmed)
-	if not show_overlay:
-		return
-
-	var view_size = get_viewport_rect().size
-	var cam = get_viewport().get_camera_2d()
-	if not cam:
-		return
-
-	var cam_pos = cam.get_screen_center_position()
-	var zoom    = cam.zoom.x
-
-	var start_x = int((cam_pos.x - view_size.x / zoom / 2.0) / TILE_SIZE) - 1
-	var end_x   = int((cam_pos.x + view_size.x / zoom / 2.0) / TILE_SIZE) + 1
-	var start_y = int((cam_pos.y - view_size.y / zoom / 2.0) / TILE_SIZE) - 1
-	var end_y   = int((cam_pos.y + view_size.y / zoom / 2.0) / TILE_SIZE) + 1
-
-	# Grey overlay on every buildable cell
-	for x in range(start_x, end_x):
-		for y in range(start_y, end_y):
-			if not is_buildable(x, y):
-				continue
-			draw_rect(
-				Rect2(Vector2(x * TILE_SIZE, y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-				grid_color, true
-			)
-
 	# Building placement preview (hidden while hovering the build menu)
 	if is_build_mode and pending_building_id != "" and not _mouse_on_ui:
-		var ok = is_footprint_valid(hover_cell, building_size)
-		var tint = invalid_color
-		if ok:
-			var decor = DataManager.get_building(pending_building_id).get("category", "") == "decor"
-			tint = valid_color if decor or _footprint_touches_road(hover_cell, building_size) else no_road_color
-		for dx in range(building_size.x):
-			for dy in range(building_size.y):
-				var cell = hover_cell + Vector2i(dx, dy)
-				draw_rect(
-					Rect2(Vector2(cell.x * TILE_SIZE, cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-					tint, true
-				)
-
-	# Road paint preview
+		_draw_footprint(hover_cell, building_size, _placement_tint())
 	if is_road_mode and not _mouse_on_ui:
 		if not grid.has(hover_cell) and MapLayout.is_road_paintable(hover_cell):
-			draw_rect(
-				Rect2(Vector2(hover_cell.x * TILE_SIZE, hover_cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-				road_preview_color if _joins_road_network(hover_cell) else invalid_color, true
-			)
-
-	# Road erase preview
+			_draw_footprint(hover_cell, Vector2i.ONE, road_preview_color if _joins_road_network(hover_cell) else invalid_color)
 	if is_road_erase_mode and not _mouse_on_ui:
-		if RoadManager and RoadManager.is_road(hover_cell) and hover_cell != MapLayout.ENTRANCE:
-			draw_rect(
-				Rect2(Vector2(hover_cell.x * TILE_SIZE, hover_cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-				road_erase_color, true
-			)
-
-	# Drag preview
+		if RoadManager.is_road(hover_cell) and hover_cell != MapLayout.ENTRANCE:
+			_draw_footprint(hover_cell, Vector2i.ONE, road_erase_color)
 	if drag_building != null and drag_confirmed:
-		var bsize      = drag_building.get_size()
-		var new_origin = hover_cell - drag_grab_offset
-		var ok         = _is_footprint_valid_for_drag(new_origin, bsize, drag_building)
-		for dx in range(bsize.x):
-			for dy in range(bsize.y):
-				var cell = new_origin + Vector2i(dx, dy)
-				draw_rect(
-					Rect2(Vector2(cell.x * TILE_SIZE, cell.y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE)),
-					valid_color if ok else invalid_color, true
-				)
+		var origin := hover_cell - drag_grab_offset
+		_draw_footprint(origin, drag_building.get_size(),
+			valid_color if _is_footprint_valid_for_drag(origin, drag_building.get_size(), drag_building) else invalid_color)
+
+func _draw_footprint(origin: Vector2i, size: Vector2i, tint: Color) -> void:
+	var d := Iso.diamond(Vector2(origin), Vector2(size))
+	draw_colored_polygon(d, tint)
+	d.append(d[0])
+	draw_polyline(d, Color(tint.lightened(0.45), 0.95), 4.0, true)
+
+func _placement_tint() -> Color:
+	if not is_footprint_valid(hover_cell, building_size):
+		return invalid_color
+	var decor: bool = DataManager.get_building(pending_building_id).get("category", "") == "decor"
+	return valid_color if decor or _footprint_touches_road(hover_cell, building_size) else no_road_color
+
+# The see-through building that follows the cursor while placing or moving one.
+func _update_ghost() -> void:
+	var b: PlacedBuilding = null
+	var origin := Vector2i.ZERO
+	var ok := false
+	if is_build_mode and pending_building_id != "" and not _mouse_on_ui:
+		b = PlacedBuilding.new()
+		b.building_id = pending_building_id
+		b.sprite_path = pending_sprite_path
+		origin = hover_cell
+		ok = is_footprint_valid(origin, building_size)
+	elif drag_building != null and drag_confirmed:
+		b = drag_building
+		origin = hover_cell - drag_grab_offset
+		ok = _is_footprint_valid_for_drag(origin, b.get_size(), b)
+	if b == null:
+		if _ghost:
+			_ghost.queue_free()
+			_ghost = null
+			_ghost_key = ""
+		return
+	var k := BuildingNode.sprite_key(b)
+	if _ghost == null or _ghost_key != k:
+		if _ghost:
+			_ghost.queue_free()
+		_ghost = preload("res://scenes/buildings/BuildingNode.tscn").instantiate()
+		_ghost_key = k
+		get_node("../Trees").add_child(_ghost)
+		_ghost.setup(b)
+	var at := Iso.footprint_center(origin, b.get_size())
+	_ghost.position = at if _ghost.position == Vector2.ZERO else _ghost.position.lerp(at, 0.45)
+	_ghost.modulate = Color(1, 1, 1, 0.82) if ok else Color(1.0, 0.45, 0.4, 0.62)
 
 # ── Process ───────────────────────────────────────────────────────────────────
 
@@ -159,6 +153,10 @@ func _process(_delta: float) -> void:
 		if not (is_build_mode and _touch):
 			update_hover()
 		queue_redraw()
+	var world := get_node_or_null("../World")
+	if world:
+		world.show_grid(_overlay_on())
+	_update_ghost()
 
 # ── Input ─────────────────────────────────────────────────────────────────────
 
@@ -237,8 +235,7 @@ func _input(event: InputEvent) -> void:
 		# A tap (not a pan) during placement moves the ghost to the tapped spot
 		if event.button_index == MOUSE_BUTTON_LEFT and is_build_mode and _place_press != Vector2.INF:
 			if (event.position as Vector2).distance_to(_place_press) <= DRAG_THRESHOLD * 2.0:
-				var cell := _mouse_to_cell()
-				hover_cell = cell - Vector2i(building_size.x / 2, building_size.y - 1)
+				hover_cell = _origin_under_mouse()
 				SignalBus.placement_changed.emit(true)
 				queue_redraw()
 			_place_press = Vector2.INF
@@ -256,6 +253,7 @@ func _input(event: InputEvent) -> void:
 				var tapped_node = get_parent().get_node_or_null("Buildings/" + drag_building.id)
 				if tapped_node and tapped_node.has_method("play_tapped"):
 					tapped_node.play_tapped()
+					AudioManager.play("tap_" + drag_building.building_id, 0.05)
 				if drag_building.building_id == "town_hall":
 					SignalBus.open_town_hall_panel.emit(drag_building)
 				elif drag_building.building_id == "market":
@@ -270,6 +268,10 @@ func _input(event: InputEvent) -> void:
 					SignalBus.open_building_inspector.emit(drag_building)
 				_reset_drag()
 				# Don't consume — let camera receive the release to exit its drag state
+		elif event.button_index == MOUSE_BUTTON_LEFT and _landmark_press != null:
+			if (event.position as Vector2).distance_to(_landmark_from) <= DRAG_THRESHOLD * 2.0:
+				_landmark_press.activate()
+			_landmark_press = null
 		return
 
 	# ── Button pressed ───────────────────────────────────────────────────────
@@ -304,8 +306,8 @@ func _input(event: InputEvent) -> void:
 		if _is_mouse_over_ui():
 			return
 		var cell = _mouse_to_cell()
-		if grid.has(cell):
-			var b = BuildingManager.get_building_by_id(grid[cell])
+		var b := building_under_mouse()
+		if b:
 			if b:
 				drag_building        = b
 				drag_original_origin = b.grid_origin
@@ -314,6 +316,8 @@ func _input(event: InputEvent) -> void:
 				drag_confirmed       = false
 				# Don't consume yet — wait to distinguish click from drag
 		else:
+			_landmark_press = (get_node("../Trees") as Scenery).landmark_under(get_global_mouse_position())
+			_landmark_from = event.position
 			# Clicking empty ground dismisses any open panel (click-outside-to-close)
 			SignalBus.close_all_panels.emit()
 
@@ -360,7 +364,7 @@ func _erase_road_at_hover() -> void:
 func _paint_road_at_hover() -> void:
 	var cell := _mouse_to_cell()
 	if not MapLayout.is_road_paintable(cell):
-		return   # grass and beach only — not the sea, forest or cliffs
+		return   # land, or the river (as a bridge) — not the sea or the forest
 	if grid.has(cell):
 		return  # don't paint over buildings
 	if RoadManager.get_road_type_at(cell) == current_road_type:
@@ -375,7 +379,7 @@ func _paint_road_at_hover() -> void:
 				"Roads have to connect to an existing road — the forest entrance, your streets, or the port boardwalk.", 1.8)
 		return
 	# Paved roads cost materials per tile; skip (with a throttled toast) if broke
-	var cost: Dictionary = RoadManager.get_road_cost(current_road_type)
+	var cost: Dictionary = RoadManager.get_road_cost(current_road_type, cell)
 	if not cost.is_empty():
 		if not ResourceManager.can_afford_cost(cost):
 			var now := Time.get_ticks_msec()
@@ -385,8 +389,8 @@ func _paint_road_at_hover() -> void:
 				for r in cost:
 					parts.append("%d %s" % [int(cost[r]), ResourceManager.get_item_label(r)])
 				SignalBus.show_notification_timed.emit(
-					"Not enough materials — %s road needs %s per tile" % [
-						current_road_type, ", ".join(PackedStringArray(parts))
+					"Not enough materials — %s needs %s per tile" % [
+						"a bridge" if MapLayout.needs_bridge(cell) else current_road_type + " road", ", ".join(PackedStringArray(parts))
 					], 1.5)
 			return
 		ResourceManager.spend_cost(cost, "%s road" % current_road_type)
@@ -435,8 +439,26 @@ func _is_footprint_valid_for_drag(origin: Vector2i, size: Vector2i, except: Plac
 	return true
 
 func _mouse_to_cell() -> Vector2i:
-	var mouse = get_global_mouse_position()
-	return Vector2i(int(floor(mouse.x / TILE_SIZE)), int(floor(mouse.y / TILE_SIZE)))
+	return Iso.to_cell(get_global_mouse_position())
+
+# The building someone is pointing at: whichever picture is in front there (you
+# can tap a roof), or else the footprint under the cursor.
+var _landmark_press: Landmark = null
+var _landmark_from: Vector2
+
+func building_under_mouse() -> PlacedBuilding:
+	var at := get_global_mouse_position()
+	var best: BuildingNode = null
+	for n in get_node("../Buildings").get_children():
+		if n is BuildingNode and not n.is_queued_for_deletion() and (best == null or n.position.y > best.position.y) and n.covers(at):
+			best = n
+	if best:
+		return best.placed_building
+	var c := _mouse_to_cell()
+	return BuildingManager.get_building_by_id(grid[c]) if grid.has(c) else null
+
+func _origin_under_mouse() -> Vector2i:
+	return Vector2i((Iso.to_grid(get_global_mouse_position()) - Vector2(building_size) * 0.5).round())
 
 # ── Placement ─────────────────────────────────────────────────────────────────
 
@@ -452,7 +474,7 @@ func start_placement(building_id: String, sprite_path: String = "") -> void:
 	var cam := get_viewport().get_camera_2d()
 	if cam:
 		var c := cam.get_screen_center_position()
-		hover_cell = Vector2i(int(floor(c.x / TILE_SIZE)), int(floor(c.y / TILE_SIZE))) - building_size / 2
+		hover_cell = Iso.to_cell(c) - building_size / 2
 	_place_press = Vector2.INF
 	SignalBus.placement_changed.emit(true)
 	queue_redraw()
@@ -531,11 +553,7 @@ func can_place_here() -> bool:
 	return is_build_mode and is_footprint_valid(hover_cell, building_size)
 
 func update_hover() -> void:
-	var mouse = get_global_mouse_position()
-	hover_cell = Vector2i(
-		int(floor(mouse.x / TILE_SIZE)),
-		int(floor(mouse.y / TILE_SIZE))
-	)
+	hover_cell = _origin_under_mouse() if is_build_mode else _mouse_to_cell()
 
 # ── Grid data ─────────────────────────────────────────────────────────────────
 

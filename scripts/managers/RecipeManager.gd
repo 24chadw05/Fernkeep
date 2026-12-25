@@ -334,7 +334,8 @@ func _sum_effect(key: String) -> float:
 			total += v
 		else:
 			strongest = maxf(strongest, v)
-	return total + strongest
+	# furnished rooms and the town's founding story add their own, for good
+	return total + strongest + InteriorManager.town_effect(key) + PrestigeManager.perk(key)
 
 func get_income_multiplier() -> float:
 	return 1.0 + _sum_effect("income_bonus")

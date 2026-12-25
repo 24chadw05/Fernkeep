@@ -1,18 +1,24 @@
 {
   "comment": "Quest chains in Fernkeep. Each citizen has a storyline. Quests unlock buildings, recipes, and city events.",
-
   "quests": {
-
     "intro_first_citizen": {
       "id": "intro_first_citizen",
       "name": "A Familiar Face",
       "chain": "intro",
       "chain_order": 1,
       "type": "arrival",
-      "trigger": { "event": "first_citizen_arrives" },
+      "trigger": {
+        "event": "first_citizen_arrives"
+      },
       "description": "A wanderer has arrived at your hamlet. They need a place to stay.",
       "objectives": [
-        { "id": "build_house", "type": "build", "building": "house", "count": 1, "description": "Build a house for the new arrival." }
+        {
+          "id": "build_house",
+          "type": "build",
+          "building": "house",
+          "count": 1,
+          "description": "Build a house for the new arrival."
+        }
       ],
       "rewards": {
         "gold": 50,
@@ -24,17 +30,24 @@
         "complete": "That'll do nicely! I'll get settled in. Maybe others will follow once word gets around."
       }
     },
-
     "intro_first_income": {
       "id": "intro_first_income",
       "name": "Earn Your Keep",
       "chain": "intro",
       "chain_order": 2,
       "type": "economy",
-      "trigger": { "quest_completed": "intro_first_citizen" },
+      "trigger": {
+        "quest_completed": "intro_first_citizen"
+      },
       "description": "Your first citizen is settled. Time to start generating some income.",
       "objectives": [
-        { "id": "collect_gold", "type": "collect", "resource": "gold", "amount": 100, "description": "Collect 100 gold from passive income." }
+        {
+          "id": "collect_gold",
+          "type": "collect",
+          "resource": "gold",
+          "amount": 100,
+          "description": "Collect 100 gold from passive income."
+        }
       ],
       "rewards": {
         "gold": 75,
@@ -46,18 +59,31 @@
         "complete": "Now you're talking. With gold in the treasury, we can start building something real."
       }
     },
-
     "intro_build_tavern": {
       "id": "intro_build_tavern",
       "name": "The First Round",
       "chain": "intro",
       "chain_order": 3,
       "type": "build",
-      "trigger": { "quest_completed": "intro_first_income" },
+      "trigger": {
+        "quest_completed": "intro_first_income"
+      },
       "description": "Every good settlement needs a gathering place.",
       "objectives": [
-        { "id": "build_tavern", "type": "build", "building": "tavern", "count": 1, "description": "Build a tavern." },
-        { "id": "assign_staff", "type": "assign", "building": "tavern", "count": 1, "description": "Assign a citizen as tavern staff." }
+        {
+          "id": "build_tavern",
+          "type": "build",
+          "building": "tavern",
+          "count": 1,
+          "description": "Build a tavern."
+        },
+        {
+          "id": "assign_staff",
+          "type": "assign",
+          "building": "tavern",
+          "count": 1,
+          "description": "Assign a citizen as tavern staff."
+        }
       ],
       "rewards": {
         "gold": 100,
@@ -70,17 +96,24 @@
         "complete": "Ahh, now that smells like a real town. I'll be a regular, I promise."
       }
     },
-
     "intro_first_quest_board": {
       "id": "intro_first_quest_board",
       "name": "Word Gets Around",
       "chain": "intro",
       "chain_order": 4,
       "type": "progression",
-      "trigger": { "quest_completed": "intro_build_tavern" },
+      "trigger": {
+        "quest_completed": "intro_build_tavern"
+      },
       "description": "Citizens are starting to talk. Post a notice to attract more arrivals.",
       "objectives": [
-        { "id": "reach_citizens", "type": "stat", "stat": "citizen_count", "value": 5, "description": "Reach 5 citizens in your city." }
+        {
+          "id": "reach_citizens",
+          "type": "stat",
+          "stat": "citizen_count",
+          "value": 5,
+          "description": "Reach 5 citizens in your city."
+        }
       ],
       "rewards": {
         "gold": 150,
@@ -93,18 +126,26 @@
         "complete": "Look at that. People are coming. Let's make sure they want to stay."
       }
     },
-
     "npc_chain_aldric_1": {
       "id": "npc_chain_aldric_1",
       "name": "The Wandering Cook",
       "chain": "npc_aldric",
       "chain_order": 1,
       "type": "npc_story",
-      "trigger": { "quest_completed": "intro_first_quest_board", "npc_skill": "cook" },
+      "trigger": {
+        "quest_completed": "intro_first_quest_board",
+        "npc_skill": "cook"
+      },
       "npc_archetype": "cook",
       "description": "A cook has arrived claiming they can change the whole reputation of your tavern — if you give them a proper kitchen.",
       "objectives": [
-        { "id": "upgrade_tavern", "type": "upgrade", "building": "tavern", "level": 2, "description": "Upgrade the tavern to level 2." }
+        {
+          "id": "upgrade_tavern",
+          "type": "upgrade",
+          "building": "tavern",
+          "level": 2,
+          "description": "Upgrade the tavern to level 2."
+        }
       ],
       "rewards": {
         "gold": 200,
@@ -118,18 +159,25 @@
         "complete": "Much better. Now stand back and let me work."
       }
     },
-
     "npc_chain_aldric_2": {
       "id": "npc_chain_aldric_2",
       "name": "A Recipe Worth Keeping",
       "chain": "npc_aldric",
       "chain_order": 2,
       "type": "gathering",
-      "trigger": { "quest_completed": "npc_chain_aldric_1" },
+      "trigger": {
+        "quest_completed": "npc_chain_aldric_1"
+      },
       "npc_archetype": "cook",
       "description": "The cook needs wild honey from the forest for a special dish.",
       "objectives": [
-        { "id": "gather_honey", "type": "gather", "ingredient": "wild_honey", "count": 5, "description": "Gather 5 wild honey through foraging." }
+        {
+          "id": "gather_honey",
+          "type": "gather",
+          "ingredient": "wild_honey",
+          "count": 5,
+          "description": "Gather 5 wild honey through foraging."
+        }
       ],
       "rewards": {
         "gold": 150,
@@ -143,19 +191,32 @@
         "complete": "Perfect. Golden, fragrant, exactly right. Watch what happens to your tavern's reputation after tonight."
       }
     },
-
     "npc_chain_aldric_3": {
       "id": "npc_chain_aldric_3",
       "name": "The Feast of Fernkeep",
       "chain": "npc_aldric",
       "chain_order": 3,
       "type": "city_event",
-      "trigger": { "quest_completed": "npc_chain_aldric_2" },
+      "trigger": {
+        "quest_completed": "npc_chain_aldric_2"
+      },
       "npc_archetype": "cook",
       "description": "The cook wants to host a feast for the whole city. It'll cost you, but the reputation gain will be enormous.",
       "objectives": [
-        { "id": "spend_gold", "type": "spend", "resource": "gold", "amount": 300, "description": "Fund the feast (300 gold)." },
-        { "id": "city_happiness", "type": "stat", "stat": "city_happiness", "value": 70, "description": "Maintain 70%+ city happiness during the feast." }
+        {
+          "id": "spend_gold",
+          "type": "spend",
+          "resource": "gold",
+          "amount": 300,
+          "description": "Fund the feast (300 gold)."
+        },
+        {
+          "id": "city_happiness",
+          "type": "stat",
+          "stat": "city_happiness",
+          "value": 70,
+          "description": "Maintain 70%+ city happiness during the feast."
+        }
       ],
       "rewards": {
         "gold": 0,
@@ -170,18 +231,25 @@
         "complete": "Did you see their faces? This city has a reputation now. I'm staying as long as you'll have me."
       }
     },
-
     "npc_chain_enchanter_1": {
       "id": "npc_chain_enchanter_1",
       "name": "The Arriving Enchanter",
       "chain": "npc_enchanter",
       "chain_order": 1,
       "type": "npc_story",
-      "trigger": { "npc_special_skill": "enchanter" },
+      "trigger": {
+        "npc_special_skill": "enchanter"
+      },
       "npc_archetype": "enchanter",
       "description": "A rare enchanter has arrived. They'll settle here — but only if you have a magic tower.",
       "objectives": [
-        { "id": "build_magic_tower", "type": "build", "building": "magic_tower", "count": 1, "description": "Build a magic tower." }
+        {
+          "id": "build_magic_tower",
+          "type": "build",
+          "building": "magic_tower",
+          "count": 1,
+          "description": "Build a magic tower."
+        }
       ],
       "rewards": {
         "gold": 250,
@@ -193,21 +261,38 @@
         "complete": "Yes. This will do. I can already feel the threads of power settling into place."
       }
     },
-
     "npc_chain_enchanter_2": {
       "id": "npc_chain_enchanter_2",
       "name": "A Citizen's Charm",
       "chain": "npc_enchanter",
       "chain_order": 2,
       "type": "crafting",
-      "trigger": { "quest_completed": "npc_chain_enchanter_1" },
+      "trigger": {
+        "quest_completed": "npc_chain_enchanter_1"
+      },
       "npc_archetype": "enchanter",
       "description": "The enchanter wants to brew a Citizen's Charm — a potion that draws better people to the city.",
       "objectives": [
-        { "id": "gather_flowers", "type": "gather", "ingredient": "rare_flowers", "count": 4, "description": "Gather 4 rare flowers (available in spring)." },
-        { "id": "gather_berries", "type": "gather", "ingredient": "enchanted_berries", "count": 4, "description": "Gather 4 enchanted berries." }
+        {
+          "id": "gather_flowers",
+          "type": "gather",
+          "ingredient": "rare_flowers",
+          "count": 4,
+          "description": "Gather 4 rare flowers (available in spring)."
+        },
+        {
+          "id": "gather_berries",
+          "type": "gather",
+          "ingredient": "enchanted_berries",
+          "count": 4,
+          "description": "Gather 4 enchanted berries."
+        }
       ],
-      "time_limit": { "seasons": ["spring"] },
+      "time_limit": {
+        "seasons": [
+          "spring"
+        ]
+      },
       "rewards": {
         "gold": 200,
         "xp": 120,
@@ -219,18 +304,24 @@
         "complete": "There. A Citizen's Charm. Use it wisely — its effects won't last forever, but the citizens it draws will."
       }
     },
-
     "npc_chain_blacksmith_1": {
       "id": "npc_chain_blacksmith_1",
       "name": "The Smith's Arrival",
       "chain": "npc_blacksmith",
       "chain_order": 1,
       "type": "npc_story",
-      "trigger": { "npc_special_skill": "blacksmith" },
+      "trigger": {
+        "npc_special_skill": "blacksmith"
+      },
       "npc_archetype": "blacksmith",
       "description": "A rare blacksmith has arrived in town. Their skill alone will unlock a building no one else can build.",
       "objectives": [
-        { "id": "house_blacksmith", "type": "assign_housing", "npc_skill": "blacksmith", "description": "Ensure the blacksmith has housing." }
+        {
+          "id": "house_blacksmith",
+          "type": "assign_housing",
+          "npc_skill": "blacksmith",
+          "description": "Ensure the blacksmith has housing."
+        }
       ],
       "rewards": {
         "gold": 0,
@@ -243,24 +334,39 @@
         "complete": "Right. Now — are you going to build me a forge, or shall I just make do with a fire pit?"
       }
     },
-
     "npc_chain_blacksmith_2": {
       "id": "npc_chain_blacksmith_2",
       "name": "First Fire",
       "chain": "npc_blacksmith",
       "chain_order": 2,
       "type": "build",
-      "trigger": { "quest_completed": "npc_chain_blacksmith_1" },
+      "trigger": {
+        "quest_completed": "npc_chain_blacksmith_1"
+      },
       "npc_archetype": "blacksmith",
       "description": "The blacksmith is ready to work. Build their forge.",
       "objectives": [
-        { "id": "build_blacksmith", "type": "build", "building": "blacksmith", "count": 1, "description": "Build a blacksmith." },
-        { "id": "assign_blacksmith", "type": "assign", "building": "blacksmith", "npc_skill": "blacksmith", "description": "Assign the blacksmith as staff." }
+        {
+          "id": "build_blacksmith",
+          "type": "build",
+          "building": "blacksmith",
+          "count": 1,
+          "description": "Build a blacksmith."
+        },
+        {
+          "id": "assign_blacksmith",
+          "type": "assign",
+          "building": "blacksmith",
+          "npc_skill": "blacksmith",
+          "description": "Assign the blacksmith as staff."
+        }
       ],
       "rewards": {
         "gold": 300,
         "xp": 200,
-        "city_bonus": { "building_cost_reduction": 0.05 },
+        "city_bonus": {
+          "building_cost_reduction": 0.05
+        },
         "unlock_quest": null
       },
       "dialogue": {
@@ -268,41 +374,76 @@
         "complete": "First fire's lit. First blade's already cooling. You'll notice the difference in your building costs — good tools make good builders."
       }
     },
-
     "seasonal_spring_bloom": {
       "id": "seasonal_spring_bloom",
       "name": "The Bloom Festival",
       "chain": "seasonal",
       "chain_order": 1,
       "type": "seasonal_event",
-      "trigger": { "season_start": "spring" },
+      "trigger": {
+        "season_start": "spring"
+      },
       "description": "Spring has arrived. Citizens want floral decorations and light herb dishes. A happy city earns bonus gold during the festival.",
       "objectives": [
-        { "id": "serve_bloom_tea", "type": "serve_dish", "dish": "bloom_festival_tea", "count": 10, "description": "Serve 10 Bloom Festival Teas at the tavern." },
-        { "id": "city_happiness_spring", "type": "stat", "stat": "city_happiness", "value": 75, "description": "Maintain 75%+ city happiness through the festival." }
+        {
+          "id": "serve_bloom_tea",
+          "type": "serve_dish",
+          "dish": "bloom_festival_tea",
+          "count": 10,
+          "description": "Serve 10 Bloom Festival Teas at the tavern."
+        },
+        {
+          "id": "city_happiness_spring",
+          "type": "stat",
+          "stat": "city_happiness",
+          "value": 75,
+          "description": "Maintain 75%+ city happiness through the festival."
+        }
       ],
-      "time_limit": { "season_duration": "full" },
+      "time_limit": {
+        "season_duration": "full"
+      },
       "rewards": {
         "gold": 300,
         "xp": 100,
         "reputation": 25,
-        "seasonal_bonus": { "type": "income_bonus", "value": 0.1, "duration_days": 3 }
+        "seasonal_bonus": {
+          "type": "income_bonus",
+          "value": 0.1,
+          "duration_days": 3
+        }
       }
     },
-
     "seasonal_summer_harvest": {
       "id": "seasonal_summer_harvest",
       "name": "The Harvest Rush",
       "chain": "seasonal",
       "chain_order": 2,
       "type": "seasonal_event",
-      "trigger": { "season_start": "summer" },
+      "trigger": {
+        "season_start": "summer"
+      },
       "description": "Summer brings a rush of merchants and doubled farm output. Make the most of it.",
       "objectives": [
-        { "id": "farm_output", "type": "produce", "building": "farm", "ingredient_any": true, "count": 30, "description": "Produce 30 farm ingredients during the summer." },
-        { "id": "sell_to_caravan", "type": "trade", "trade_type": "caravan", "count": 3, "description": "Complete 3 caravan trades." }
+        {
+          "id": "farm_output",
+          "type": "produce",
+          "building": "farm",
+          "ingredient_any": true,
+          "count": 30,
+          "description": "Produce 30 farm ingredients during the summer."
+        },
+        {
+          "id": "sell_to_caravan",
+          "type": "trade",
+          "trade_type": "caravan",
+          "count": 3,
+          "description": "Complete 3 caravan trades."
+        }
       ],
-      "time_limit": { "season_duration": "full" },
+      "time_limit": {
+        "season_duration": "full"
+      },
       "rewards": {
         "gold": 500,
         "xp": 150,
@@ -310,17 +451,24 @@
         "unlock_quest": "harvest_festival_quest"
       }
     },
-
     "harvest_festival_quest": {
       "id": "harvest_festival_quest",
       "name": "The Grand Harvest Feast",
       "chain": "seasonal",
       "chain_order": 3,
       "type": "cooking_challenge",
-      "trigger": { "quest_completed": "seasonal_summer_harvest" },
+      "trigger": {
+        "quest_completed": "seasonal_summer_harvest"
+      },
       "description": "The summer fair calls for a grand feast. Prepare the Seasonal Harvest Feast for the whole city.",
       "objectives": [
-        { "id": "unlock_feast_recipe", "type": "cook", "dish": "seasonal_harvest_feast", "count": 1, "description": "Cook the Seasonal Harvest Feast." }
+        {
+          "id": "unlock_feast_recipe",
+          "type": "cook",
+          "dish": "seasonal_harvest_feast",
+          "count": 1,
+          "description": "Cook the Seasonal Harvest Feast."
+        }
       ],
       "rewards": {
         "gold": 400,
@@ -330,61 +478,111 @@
         "city_happiness_bonus": 20.0
       }
     },
-
     "seasonal_autumn_wanderer": {
       "id": "seasonal_autumn_wanderer",
       "name": "The Wanderer's Moon",
       "chain": "seasonal",
       "chain_order": 4,
       "type": "seasonal_event",
-      "trigger": { "season_start": "autumn" },
+      "trigger": {
+        "season_start": "autumn"
+      },
       "description": "Autumn brings mysterious travellers with rare quests and enchanted ingredients.",
       "objectives": [
-        { "id": "brew_autumn_potion", "type": "craft_potion", "potion": "autumn_brew", "count": 2, "description": "Brew 2 Wanderer's Moon potions." },
-        { "id": "accept_mysterious_npc", "type": "accept_arrival", "npc_type": "mysterious", "count": 1, "description": "Accept one mysterious autumn arrival." }
+        {
+          "id": "brew_autumn_potion",
+          "type": "craft_potion",
+          "potion": "autumn_brew",
+          "count": 2,
+          "description": "Brew 2 Wanderer's Moon potions."
+        },
+        {
+          "id": "accept_mysterious_npc",
+          "type": "accept_arrival",
+          "npc_type": "mysterious",
+          "count": 1,
+          "description": "Accept one mysterious autumn arrival."
+        }
       ],
-      "time_limit": { "season_duration": "full" },
+      "time_limit": {
+        "season_duration": "full"
+      },
       "rewards": {
         "gold": 350,
         "xp": 180,
         "reputation": 35,
-        "seasonal_bonus": { "type": "xp_gain_bonus", "value": 0.15, "duration_days": 5 }
+        "seasonal_bonus": {
+          "type": "xp_gain_bonus",
+          "value": 0.15,
+          "duration_days": 5
+        }
       }
     },
-
     "seasonal_winter_frost": {
       "id": "seasonal_winter_frost",
       "name": "The Frost Quiet",
       "chain": "seasonal",
       "chain_order": 5,
       "type": "seasonal_event",
-      "trigger": { "season_start": "winter" },
+      "trigger": {
+        "season_start": "winter"
+      },
       "description": "Winter is hard. Passive income slows and citizens need warmth and food. Keep happiness up to survive the Frost Quiet.",
       "objectives": [
-        { "id": "serve_cider", "type": "serve_dish", "dish": "winter_spiced_cider", "count": 15, "description": "Serve 15 Winter Spiced Ciders." },
-        { "id": "happiness_winter", "type": "stat", "stat": "city_happiness", "value": 65, "description": "Keep city happiness above 65% through the winter." }
+        {
+          "id": "serve_cider",
+          "type": "serve_dish",
+          "dish": "winter_spiced_cider",
+          "count": 15,
+          "description": "Serve 15 Winter Spiced Ciders."
+        },
+        {
+          "id": "happiness_winter",
+          "type": "stat",
+          "stat": "city_happiness",
+          "value": 65,
+          "description": "Keep city happiness above 65% through the winter."
+        }
       ],
-      "time_limit": { "season_duration": "full" },
+      "time_limit": {
+        "season_duration": "full"
+      },
       "rewards": {
         "gold": 250,
         "xp": 200,
         "reputation": 50,
         "unlock_quest": "winter_festival",
-        "seasonal_bonus": { "type": "happiness_bonus_permanent", "value": 2.0 }
+        "seasonal_bonus": {
+          "type": "happiness_bonus_permanent",
+          "value": 2.0
+        }
       }
     },
-
     "winter_festival": {
       "id": "winter_festival",
       "name": "The Winter Festival",
       "chain": "seasonal",
       "chain_order": 6,
       "type": "city_event",
-      "trigger": { "quest_completed": "seasonal_winter_frost" },
+      "trigger": {
+        "quest_completed": "seasonal_winter_frost"
+      },
       "description": "You've survived the frost. Throw the Winter Festival — the biggest reputation event of the year.",
       "objectives": [
-        { "id": "fund_festival", "type": "spend", "resource": "gold", "amount": 500, "description": "Fund the Winter Festival (500 gold)." },
-        { "id": "all_citizens_happy", "type": "stat", "stat": "city_happiness", "value": 80, "description": "Achieve 80%+ city happiness during the festival." }
+        {
+          "id": "fund_festival",
+          "type": "spend",
+          "resource": "gold",
+          "amount": 500,
+          "description": "Fund the Winter Festival (500 gold)."
+        },
+        {
+          "id": "all_citizens_happy",
+          "type": "stat",
+          "stat": "city_happiness",
+          "value": 80,
+          "description": "Achieve 80%+ city happiness during the festival."
+        }
       ],
       "rewards": {
         "gold": 0,
@@ -398,17 +596,27 @@
         "complete": "They'll talk about this festival for years. Fernkeep's reputation is known across the land."
       }
     },
-
     "market_first_caravan": {
       "id": "market_first_caravan",
       "name": "Strange Visitors",
       "chain": "market",
       "chain_order": 1,
       "type": "trade",
-      "trigger": { "building_level": { "building": "market", "level": 4 } },
+      "trigger": {
+        "building_level": {
+          "building": "market",
+          "level": 4
+        }
+      },
       "description": "A caravan has arrived at the market. Their wares are unusual — and their prices, negotiable.",
       "objectives": [
-        { "id": "complete_barter", "type": "trade", "trade_type": "barter", "count": 1, "description": "Complete a barter deal with the caravan." }
+        {
+          "id": "complete_barter",
+          "type": "trade",
+          "trade_type": "barter",
+          "count": 1,
+          "description": "Complete a barter deal with the caravan."
+        }
       ],
       "rewards": {
         "gold": 100,
@@ -417,18 +625,31 @@
         "unlock_quest": "market_trade_route"
       }
     },
-
     "market_trade_route": {
       "id": "market_trade_route",
       "name": "The Long Road",
       "chain": "market",
       "chain_order": 2,
       "type": "trade",
-      "trigger": { "quest_completed": "market_first_caravan" },
+      "trigger": {
+        "quest_completed": "market_first_caravan"
+      },
       "description": "A merchant wants to establish a regular trade route with Fernkeep. Prove the city can handle the volume.",
       "objectives": [
-        { "id": "caravan_trades", "type": "trade", "trade_type": "caravan", "count": 5, "description": "Complete 5 caravan trades." },
-        { "id": "market_level", "type": "upgrade", "building": "market", "level": 6, "description": "Upgrade the market to level 6." }
+        {
+          "id": "caravan_trades",
+          "type": "trade",
+          "trade_type": "caravan",
+          "count": 5,
+          "description": "Complete 5 caravan trades."
+        },
+        {
+          "id": "market_level",
+          "type": "upgrade",
+          "building": "market",
+          "level": 6,
+          "description": "Upgrade the market to level 6."
+        }
       ],
       "rewards": {
         "gold": 500,
@@ -441,40 +662,658 @@
         "complete": "Done. You'll see my wagons here regularly now. Fernkeep is officially on the trade map."
       }
     },
-
     "guild_first_expedition": {
       "id": "guild_first_expedition",
       "name": "Into the Unknown",
       "chain": "guild",
       "chain_order": 1,
       "type": "expedition",
-      "trigger": { "building_level": { "building": "guild_hall", "level": 7 } },
+      "trigger": {
+        "building_level": {
+          "building": "guild_hall",
+          "level": 7
+        }
+      },
       "description": "The guild has dispatched its first expedition. Wait for them to return.",
       "objectives": [
-        { "id": "dispatch_expedition", "type": "dispatch_expedition", "description": "Dispatch an expedition from the guild hall." },
-        { "id": "await_return", "type": "wait", "duration_days": 3, "description": "Wait 3 in-game days for the expedition to return." }
+        {
+          "id": "dispatch_expedition",
+          "type": "dispatch_expedition",
+          "description": "Dispatch an expedition from the guild hall."
+        },
+        {
+          "id": "await_return",
+          "type": "wait",
+          "duration_days": 3,
+          "description": "Wait 3 in-game days for the expedition to return."
+        }
       ],
       "rewards": {
         "gold": 300,
         "xp": 250,
-        "loot": { "rare_ingredients": 3, "enchanted_ore": 5 },
+        "loot": {
+          "rare_ingredients": 3,
+          "enchanted_ore": 5
+        },
         "unlock_quest": null
       }
+    },
+    "story_farmer_1": {
+      "id": "story_farmer_1",
+      "name": "Something in the Soil",
+      "chain": "story_farmer",
+      "chain_order": 1,
+      "type": "npc_story",
+      "trigger": {
+        "npc_skill": "farmer",
+        "quest_completed": "intro_first_income"
+      },
+      "npc_archetype": "farmer",
+      "description": "Your farmer has found something odd while ploughing.",
+      "objectives": [
+        {
+          "id": "farm",
+          "type": "build",
+          "description": "Have a farm.",
+          "building": "farm",
+          "count": 1
+        },
+        {
+          "id": "wait",
+          "type": "wait",
+          "description": "Give the soil two days to settle.",
+          "duration_days": 2
+        }
+      ],
+      "rewards": {
+        "gold": 80,
+        "xp": 40
+      },
+      "dialogue": {
+        "start": "The plough keeps turning up bits of blue pottery. Somebody farmed this valley before us. Give me a couple of days with it?",
+        "complete": "It's a whole jar, with a lid on. And seeds inside, dry as the day they were put away. A hundred years old, if they're a day."
+      },
+      "choices": [
+        {
+          "text": "Plant them all",
+          "reply": "All of them? Well. In for a penny.",
+          "rewards": {
+            "xp": 40,
+            "loot": {
+              "enchanted_crops": 2
+            }
+          }
+        },
+        {
+          "text": "Keep half back, just in case",
+          "reply": "That's a farmer's answer, that is.",
+          "rewards": {
+            "reputation": 8,
+            "loot": {
+              "seasonal_crops": 4
+            }
+          }
+        }
+      ]
+    },
+    "story_farmer_2": {
+      "id": "story_farmer_2",
+      "name": "The Hundred-Year Harvest",
+      "chain": "story_farmer",
+      "chain_order": 2,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_farmer_1"
+      },
+      "npc_archetype": "farmer",
+      "description": "The old seeds have sprouted, and they're hungry.",
+      "objectives": [
+        {
+          "id": "grow",
+          "type": "produce",
+          "description": "Bring in 40 farm goods.",
+          "building": "farm",
+          "ingredient_any": true,
+          "count": 40
+        }
+      ],
+      "rewards": {
+        "gold": 180,
+        "xp": 90,
+        "loot": {
+          "enchanted_crops": 3
+        }
+      },
+      "dialogue": {
+        "start": "They're up! Never seen a leaf like it. Keep the farm working and we'll bring the whole lot in together.",
+        "complete": "Look at that. Grain the colour of a sunset. My gran used to sing about this. I thought it was only a song."
+      }
+    },
+    "story_farmer_3": {
+      "id": "story_farmer_3",
+      "name": "What Gran Used to Sing",
+      "chain": "story_farmer",
+      "chain_order": 3,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_farmer_2"
+      },
+      "npc_archetype": "farmer",
+      "description": "Your farmer wants to share the harvest with the whole town.",
+      "objectives": [
+        {
+          "id": "happy",
+          "type": "stat",
+          "description": "Reach 70% town happiness.",
+          "stat": "city_happiness",
+          "value": 70
+        },
+        {
+          "id": "folk",
+          "type": "stat",
+          "description": "Have 8 citizens to share it with.",
+          "stat": "citizen_count",
+          "value": 8
+        }
+      ],
+      "rewards": {
+        "xp": 150,
+        "reputation": 25
+      },
+      "dialogue": {
+        "start": "There's a harvest supper in the song. Every door open and every table out in the street. Do you think we could?",
+        "complete": "Did you hear them singing? They all knew the words. Every one of them. Where did they all learn the words?"
+      },
+      "choices": [
+        {
+          "text": "Hold it every year",
+          "reply": "Every year. Gran would've liked that.",
+          "rewards": {
+            "seasonal_bonus": {
+              "type": "happiness_bonus_permanent",
+              "value": 3
+            }
+          }
+        },
+        {
+          "text": "Sell the seed across the vale",
+          "reply": "Then nobody forgets it again. That's good too.",
+          "rewards": {
+            "gold": 500,
+            "reputation": 15
+          }
+        }
+      ]
+    },
+    "story_fisher_1": {
+      "id": "story_fisher_1",
+      "name": "The One That Got Away",
+      "chain": "story_fisher",
+      "chain_order": 1,
+      "type": "npc_story",
+      "trigger": {
+        "npc_skill": "fisherman",
+        "quest_completed": "intro_first_income"
+      },
+      "npc_archetype": "fisherman",
+      "description": "Your fisher swears there's something enormous in the lake.",
+      "objectives": [
+        {
+          "id": "gather_river_fish",
+          "type": "gather",
+          "description": "Catch 3 river fish for bait.",
+          "ingredient": "river_fish",
+          "count": 3
+        }
+      ],
+      "rewards": {
+        "gold": 70,
+        "xp": 40
+      },
+      "dialogue": {
+        "start": "It was as long as a cart. I'm not exaggerating. I'm being modest, if anything. Fetch me some decent bait and I'll prove it.",
+        "complete": "Perfect. Fat and shiny. Now we wait for a still evening."
+      }
+    },
+    "story_fisher_2": {
+      "id": "story_fisher_2",
+      "name": "Old Barnaby",
+      "chain": "story_fisher",
+      "chain_order": 2,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_fisher_1"
+      },
+      "npc_archetype": "fisherman",
+      "description": "It has a name, it turns out. Everyone's grandparent has met it.",
+      "objectives": [
+        {
+          "id": "gather_lake_trout",
+          "type": "gather",
+          "description": "Catch 2 lake trout to read the water.",
+          "ingredient": "lake_trout",
+          "count": 2
+        }
+      ],
+      "rewards": {
+        "xp": 110
+      },
+      "dialogue": {
+        "start": "They call him Old Barnaby. My grandfather hooked him once, and let him go. He'd never say why. Bring me two trout, and I'll know which pool he's in.",
+        "complete": "He came right up beside the boat, and he looked at me. He's got my grandfather's hook in his lip, gold as a ring."
+      },
+      "choices": [
+        {
+          "text": "Take the hook out and let him be",
+          "reply": "That's what grandad would've done. I think that's why he never said.",
+          "rewards": {
+            "reputation": 20,
+            "seasonal_bonus": {
+              "type": "happiness_bonus_permanent",
+              "value": 2
+            }
+          }
+        },
+        {
+          "text": "Land him. This is the story of a lifetime",
+          "reply": "Steady, then. Steady... Got him!",
+          "rewards": {
+            "gold": 300,
+            "loot": {
+              "legendary_fish": 1
+            }
+          }
+        }
+      ]
+    },
+    "story_bard_1": {
+      "id": "story_bard_1",
+      "name": "A Song Without an Ending",
+      "chain": "story_bard",
+      "chain_order": 1,
+      "type": "npc_story",
+      "trigger": {
+        "npc_skill": "bartender",
+        "quest_completed": "intro_first_income"
+      },
+      "npc_archetype": "bartender",
+      "description": "The one behind the bar has been humming the same half a tune for weeks.",
+      "objectives": [
+        {
+          "id": "serve",
+          "type": "stat",
+          "description": "Reach 40 reputation, so there's an audience.",
+          "stat": "reputation",
+          "value": 40
+        }
+      ],
+      "rewards": {
+        "gold": 90,
+        "xp": 50,
+        "reputation": 6
+      },
+      "dialogue": {
+        "start": "I've got the first half of a ballad about this town. I can't write the end, because we haven't got to it yet. Go and do something worth rhyming.",
+        "complete": "\"And the lamps came on in Fernkeep, one by one by one...\" No, don't clap. It isn't finished."
+      }
+    },
+    "story_bard_2": {
+      "id": "story_bard_2",
+      "name": "Something Worth Rhyming",
+      "chain": "story_bard",
+      "chain_order": 2,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_bard_1"
+      },
+      "npc_archetype": "bartender",
+      "description": "A ballad needs a proper adventure in the middle.",
+      "objectives": [
+        {
+          "id": "quest",
+          "type": "adventure",
+          "description": "Finish 2 tavern quests.",
+          "count": 2
+        }
+      ],
+      "rewards": {
+        "gold": 160,
+        "xp": 110,
+        "reputation": 10
+      },
+      "dialogue": {
+        "start": "The middle's gone soft. It needs peril. There are notices on the wall. Pick a couple, and try not to die in anything that doesn't rhyme.",
+        "complete": "Slow down, slow down. A bear signed a WHAT?"
+      }
+    },
+    "story_bard_3": {
+      "id": "story_bard_3",
+      "name": "Last Orders",
+      "chain": "story_bard",
+      "chain_order": 3,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_bard_2"
+      },
+      "npc_archetype": "bartender",
+      "description": "The song is ready. Now it needs the right night.",
+      "objectives": [
+        {
+          "id": "stage",
+          "type": "furnish",
+          "description": "Build the Minstrel's Stage in a tavern.",
+          "building": "tavern",
+          "item": "stage",
+          "count": 1
+        }
+      ],
+      "rewards": {
+        "xp": 180
+      },
+      "dialogue": {
+        "start": "It's done. All of it. But I'm not singing it standing on a crate. Build me a proper stage, and I'll sing it once, for everybody.",
+        "complete": "Nobody said a word for a good minute afterwards. Then the smith started crying, and that was that."
+      },
+      "choices": [
+        {
+          "text": "Send the song out on the road",
+          "reply": "By spring they'll be humming it in the capital.",
+          "rewards": {
+            "reputation": 60
+          }
+        },
+        {
+          "text": "Keep it just for Fernkeep",
+          "reply": "Then folk will have to come here to hear it. Clever.",
+          "rewards": {
+            "seasonal_bonus": {
+              "type": "happiness_bonus_permanent",
+              "value": 4
+            }
+          }
+        }
+      ]
+    },
+    "story_guard_1": {
+      "id": "story_guard_1",
+      "name": "Night Watch",
+      "chain": "story_guard",
+      "chain_order": 1,
+      "type": "npc_story",
+      "trigger": {
+        "npc_skill": "guard",
+        "quest_completed": "intro_first_income"
+      },
+      "npc_archetype": "guard",
+      "description": "Your guard has been counting the lights on the road.",
+      "objectives": [
+        {
+          "id": "roads",
+          "type": "roads",
+          "description": "Lay 40 stretches of road.",
+          "count": 40
+        }
+      ],
+      "rewards": {
+        "gold": 110,
+        "xp": 60
+      },
+      "dialogue": {
+        "start": "Somebody's walking our road at night with no lantern. Same hour, every night. Get more of it paved, and I'll hear their boots.",
+        "complete": "Got them. It's an old soldier. They've been walking to every town in the vale, looking for the one they once promised to defend. They'd forgotten its name."
+      }
+    },
+    "story_guard_2": {
+      "id": "story_guard_2",
+      "name": "The Name of the Town",
+      "chain": "story_guard",
+      "chain_order": 2,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_guard_1"
+      },
+      "npc_archetype": "guard",
+      "description": "The old soldier thinks it might have been Fernkeep.",
+      "objectives": [
+        {
+          "id": "stone",
+          "type": "spend",
+          "description": "Spend 400 gold making the town look like itself.",
+          "amount": 400
+        },
+        {
+          "id": "trust",
+          "type": "stat",
+          "description": "Reach 60% town happiness.",
+          "stat": "city_happiness",
+          "value": 60
+        }
+      ],
+      "rewards": {
+        "gold": 150,
+        "xp": 130
+      },
+      "dialogue": {
+        "start": "They say they'll know it when they see it: \"warm windows, and somebody laughing.\" Give them something to see.",
+        "complete": "They stood in the square for a long time. Then they took off their helmet, and asked where they could hang it."
+      },
+      "choices": [
+        {
+          "text": "Offer them the watch",
+          "reply": "Two of us on the wall. I'll sleep better, and so will everyone.",
+          "rewards": {
+            "reputation": 25,
+            "seasonal_bonus": {
+              "type": "happiness_bonus_permanent",
+              "value": 2
+            }
+          }
+        },
+        {
+          "text": "Offer them a rest, and a pension",
+          "reply": "They've earned it. They still get up at dawn. I've stopped arguing.",
+          "rewards": {
+            "reputation": 45
+          }
+        }
+      ]
+    },
+    "story_carpenter_1": {
+      "id": "story_carpenter_1",
+      "name": "Measure Twice",
+      "chain": "story_carpenter",
+      "chain_order": 1,
+      "type": "npc_story",
+      "trigger": {
+        "npc_skill": "carpenter",
+        "quest_completed": "intro_first_income"
+      },
+      "npc_archetype": "carpenter",
+      "description": "Your carpenter has a drawing they keep folding away.",
+      "objectives": [
+        {
+          "id": "gather_wood",
+          "type": "gather",
+          "description": "Gather 60 wood.",
+          "ingredient": "wood",
+          "count": 60
+        }
+      ],
+      "rewards": {
+        "gold": 60,
+        "xp": 50
+      },
+      "dialogue": {
+        "start": "It's nothing. Just a drawing. All right: it's a toy horse. A big one. For the green. I'd need timber, and for nobody to laugh.",
+        "complete": "Nobody laughed. One of the little ones asked its name. I hadn't thought of a name!"
+      },
+      "choices": [
+        {
+          "text": "Call it Thunder",
+          "reply": "Thunder! It's got one leg shorter than the others. Thunder.",
+          "rewards": {
+            "reputation": 10,
+            "xp": 40
+          }
+        },
+        {
+          "text": "Let the children name it",
+          "reply": "They've called it Soup.",
+          "rewards": {
+            "seasonal_bonus": {
+              "type": "happiness_bonus_permanent",
+              "value": 2
+            }
+          }
+        }
+      ]
+    },
+    "story_carpenter_2": {
+      "id": "story_carpenter_2",
+      "name": "A Town with Good Bones",
+      "chain": "story_carpenter",
+      "chain_order": 2,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_carpenter_1"
+      },
+      "npc_archetype": "carpenter",
+      "description": "Emboldened, your carpenter is looking at the houses.",
+      "objectives": [
+        {
+          "id": "homes",
+          "type": "build",
+          "description": "Have 5 houses.",
+          "building": "house",
+          "count": 5
+        },
+        {
+          "id": "cosy",
+          "type": "furnish",
+          "description": "Furnish 4 rooms' worth of comforts anywhere.",
+          "count": 4
+        }
+      ],
+      "rewards": {
+        "gold": 260,
+        "xp": 160,
+        "reputation": 20,
+        "city_bonus": {
+          "building_cost_reduction": 0.05
+        }
+      },
+      "dialogue": {
+        "start": "Half these doors stick, and I can hear every one of them at night. Build a few more homes, put some proper furniture in them, and let me at the hinges.",
+        "complete": "Listen. Hear that? No. Exactly."
+      }
+    },
+    "story_healer_1": {
+      "id": "story_healer_1",
+      "name": "Bitter Leaves",
+      "chain": "story_healer",
+      "chain_order": 1,
+      "type": "npc_story",
+      "trigger": {
+        "npc_skill": "herbalist",
+        "quest_completed": "intro_first_income"
+      },
+      "npc_archetype": "herbalist",
+      "description": "Your herbalist needs plants for a cough going round.",
+      "objectives": [
+        {
+          "id": "gather_herbs",
+          "type": "gather",
+          "description": "Gather 15 herbs.",
+          "ingredient": "herbs",
+          "count": 15
+        },
+        {
+          "id": "gather_wild_honey",
+          "type": "gather",
+          "description": "Gather 2 wild honey, to make it drinkable.",
+          "ingredient": "wild_honey",
+          "count": 2
+        }
+      ],
+      "rewards": {
+        "gold": 100,
+        "xp": 70,
+        "reputation": 12
+      },
+      "dialogue": {
+        "start": "It's only a cough. I'd like it to stay only a cough. Fetch me herbs, and honey, or nobody will swallow it.",
+        "complete": "Down the hatch, the lot of them. Even the smith, who cried."
+      }
+    },
+    "story_healer_2": {
+      "id": "story_healer_2",
+      "name": "The Garden Behind the Wall",
+      "chain": "story_healer",
+      "chain_order": 2,
+      "type": "npc_story",
+      "trigger": {
+        "quest_completed": "story_healer_1"
+      },
+      "npc_archetype": "herbalist",
+      "description": "There was a physic garden here, long ago. There could be one again.",
+      "objectives": [
+        {
+          "id": "gather_rare_flowers",
+          "type": "gather",
+          "description": "Gather 4 rare flowers in spring.",
+          "ingredient": "rare_flowers",
+          "count": 4
+        },
+        {
+          "id": "decor",
+          "type": "decor",
+          "description": "Place 8 decorations around town.",
+          "count": 8
+        }
+      ],
+      "rewards": {
+        "xp": 170
+      },
+      "dialogue": {
+        "start": "I found the old wall, under the brambles. There was a garden here once, for anyone who was poorly. I want to plant it again. Will you make the town worth getting better for?",
+        "complete": "It's only sprigs now. But somebody had already left a chair in there, in the sun."
+      },
+      "choices": [
+        {
+          "text": "Open the gate to everyone",
+          "reply": "No lock on it, then. Good.",
+          "rewards": {
+            "seasonal_bonus": {
+              "type": "happiness_bonus_permanent",
+              "value": 3
+            }
+          }
+        },
+        {
+          "text": "Grow remedies to sell",
+          "reply": "Sensible. We'll never be short of bandages.",
+          "rewards": {
+            "gold": 400,
+            "loot": {
+              "rare_herbs": 4
+            }
+          }
+        }
+      ]
     }
   },
-
   "quest_types": {
-    "arrival":       "Triggered when a new citizen arrives.",
-    "economy":       "Triggered by economic milestones.",
-    "build":         "Triggered by building or upgrading structures.",
-    "npc_story":     "Personal storyline for a specific NPC archetype.",
-    "gathering":     "Collect specific ingredients through foraging, fishing, or farming.",
-    "crafting":      "Craft a specific potion or item at the magic tower.",
+    "arrival": "Triggered when a new citizen arrives.",
+    "economy": "Triggered by economic milestones.",
+    "build": "Triggered by building or upgrading structures.",
+    "npc_story": "Personal storyline for a specific NPC archetype.",
+    "gathering": "Collect specific ingredients through foraging, fishing, or farming.",
+    "crafting": "Craft a specific potion or item at the magic tower.",
     "cooking_challenge": "Cook a specific dish at the tavern.",
     "seasonal_event": "Triggered at the start of a season, expires at season end.",
-    "city_event":    "Triggered by player action — a feast, festival, or ceremony.",
-    "trade":         "Related to the market and caravan system.",
-    "expedition":    "Sent out by the guild hall.",
-    "progression":   "Tied to city stat milestones like citizen count or reputation."
+    "city_event": "Triggered by player action — a feast, festival, or ceremony.",
+    "trade": "Related to the market and caravan system.",
+    "expedition": "Sent out by the guild hall.",
+    "progression": "Tied to city stat milestones like citizen count or reputation."
   }
 }

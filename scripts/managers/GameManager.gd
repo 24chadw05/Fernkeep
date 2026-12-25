@@ -1,7 +1,5 @@
 extends Node2D
 
-const TILE_SIZE: int = 64
-
 var city_happiness: float = 100.0
 var _tick_acc: float = 0.0
 var _autosave_acc: float = 0.0
@@ -43,8 +41,6 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)  # intercept quit so we can auto-save first
 	AudioManager.hush(1.5)  # no volley of build thumps while the city is laid out
 
-	get_viewport().physics_object_picking = true
-
 	print("[GameManager] Fernkeep starting...")
 	TimeManager.connect("new_day", _on_new_day)
 	BuildingManager.connect("building_placed", _on_building_placed)
@@ -54,6 +50,7 @@ func _ready() -> void:
 	CitizenManager.connect("city_happiness_updated", func(h): city_happiness = h)
 	RoadManager.connect("road_painted", _on_road_painted)
 	RoadManager.connect("road_erased", _on_road_erased)
+	MapManager.grove_cleared.connect(_on_grove_cleared)
 
 	var build_grid = get_node_or_null("BuildGrid")
 	if build_grid:
@@ -121,23 +118,34 @@ func _reset_managers() -> void:
 	NewsManager.reset()
 	CookingManager.reset()
 	TutorialManager.reset()
+	StallManager.reset()
+	AdventureManager.reset()
 	MapManager.reset()
 
 # The starting town sits just south of the forest, where the trail comes out:
 # newcomers and travellers are seen walking in, and the town grows south toward
-# the beaches and the Trade Port. A short dirt road runs from the entrance to a
-# main street; the Town Hall stands beside that road, and each scenario's
-# buildings line the south side of the main street (fits footprints up to 6
-# wide). Filled in order; invalid/overlapping ones skipped.
-const _MAIN_STREET_Y: int = -38
-const _MAIN_STREET_X := Vector2i(-16, 16)
-const _TOWN_HALL_ORIGIN := Vector2i(1, -46)
-const _START_PLOTS: Array = [
-	Vector2i(-15, -37), Vector2i(-8, -37), Vector2i(2, -37), Vector2i(9, -37),
+# the bay and the Trade Port. A short dirt road runs from the entrance to a main
+# street. The Town Hall and each scenario's buildings stand on its north side,
+# with their doors on the street; the south side is left for the player.
+const _STREET_Y: int = -35
+const _STREET_X := Vector2i(-14, 14)
+const _TOWN_HALL_ORIGIN := Vector2i(1, -39)
+# A little life from the first minute: [decor, origin]
+const _START_DECOR: Array = [
+	["well", Vector2i(2, -33)], ["lamp", Vector2i(-1, -36)], ["lamp", Vector2i(5, -36)],
+	["bench", Vector2i(5, -34)], ["flower_bed", Vector2i(-1, -34)], ["flower_bed", Vector2i(1, -34)],
 ]
-# Where the camera looks on a fresh start: the main street, with the forest
-# entrance in view above it.
-const _START_VIEW_CELL := Vector2i(0, -41)
+# Where the camera looks on a fresh start: the street, with the trail above it.
+const _START_VIEW_CELL := Vector2i(-1, -37)
+
+func _place_start(building_id: String, origin: Vector2i, level: int = 1) -> bool:
+	var bg = get_node_or_null("BuildGrid")
+	if building_id != "trade_port" and bg and not bg.is_footprint_valid(origin, _building_footprint(building_id)):
+		return false
+	var b = BuildingManager.place_building_free(building_id, origin, "", level)
+	if b and bg:
+		bg.occupy_cells(b.grid_origin, b.get_size(), b.id)
+	return b != null
 
 func _start_fresh() -> void:
 	var scenario = PrestigeManager.get_scenario(PrestigeManager.start_scenario)
@@ -147,41 +155,34 @@ func _start_fresh() -> void:
 	for res_id in scenario.get("resources", {}):
 		ResourceManager.add(res_id, float(scenario["resources"][res_id]), "Starting stores")
 
-	var bg = get_node_or_null("BuildGrid")
-
-	var th = BuildingManager.place_building_free("town_hall", _TOWN_HALL_ORIGIN)
-	if th and bg:
-		bg.occupy_cells(th.grid_origin, th.get_size(), th.id)
-
 	# The road out of the forest, and the main street it meets
-	for y in range(MapLayout.ENTRANCE.y, _MAIN_STREET_Y):
+	for y in range(MapLayout.ENTRANCE.y, _STREET_Y):
 		RoadManager.paint(Vector2i(MapLayout.ENTRANCE.x, y), "dirt")
-	for x in range(_MAIN_STREET_X.x, _MAIN_STREET_X.y + 1):
-		RoadManager.paint(Vector2i(x, _MAIN_STREET_Y), "dirt")
+	for x in range(_STREET_X.x, _STREET_X.y + 1):
+		RoadManager.paint(Vector2i(x, _STREET_Y), "dirt")
 
+	_place_start("town_hall", _TOWN_HALL_ORIGIN)
 	# The Trade Port comes with the coast: broken until the player repairs it
-	var port = BuildingManager.place_building_free("trade_port", MapLayout.PORT_ORIGIN, "", 0)
-	if port and bg:
-		bg.occupy_cells(port.grid_origin, port.get_size(), port.id)
+	_place_start("trade_port", MapLayout.PORT_ORIGIN, 0)
 	_sync_port_visuals()
 
-	# Signature buildings for the chosen start, dropped into the first free plots
-	var plot_idx = 0
+	# Signature buildings for the chosen start: west of the forest road first,
+	# then past the Town Hall.
+	var west := -2       # rightmost free column west of the road
+	var east := 7
 	for building_id in scenario.get("buildings", []):
-		while plot_idx < _START_PLOTS.size():
-			var origin: Vector2i = _START_PLOTS[plot_idx]
-			plot_idx += 1
-			var bsize = _building_footprint(building_id)
-			if bg == null or bg.is_footprint_valid(origin, bsize):
-				var b = BuildingManager.place_building_free(building_id, origin)
-				if b and bg:
-					bg.occupy_cells(b.grid_origin, b.get_size(), b.id)
-				break
+		var size := _building_footprint(building_id)
+		if west - size.x + 1 >= _STREET_X.x and _place_start(building_id, Vector2i(west - size.x + 1, _STREET_Y - size.y)):
+			west -= size.x + 1
+		elif _place_start(building_id, Vector2i(east, _STREET_Y - size.y)):
+			east += size.x + 1
+	for d in _START_DECOR:
+		_place_start(d[0], d[1])
 
 	var cam = get_tree().get_first_node_in_group("save_camera")
 	if cam:
-		cam.position = Vector2(_START_VIEW_CELL) * 64.0 + Vector2(32, 32)
-		cam.zoom = Vector2(0.55, 0.55)   # wide enough to see the forest gate and the whole street
+		cam.position = Iso.cell_center(_START_VIEW_CELL)
+		cam.zoom = Vector2(0.72, 0.72)
 		if cam.has_method("clamp_position"):
 			cam.clamp_position()
 
@@ -210,7 +211,7 @@ func _on_prestige_requested() -> void:
 # Tear down every visual node and grid/road occupancy from the old city so the
 # fresh start doesn't collide with or leave behind the previous run.
 func _clear_world_for_prestige() -> void:
-	for container_name in ["Buildings", "NPCs", "Roads", "Travellers"]:
+	for container_name in ["Buildings", "NPCs", "Travellers"]:
 		var container = get_node_or_null(container_name)
 		if container:
 			for child in container.get_children():
@@ -221,6 +222,8 @@ func _clear_world_for_prestige() -> void:
 	var build_grid = get_node_or_null("BuildGrid")
 	if build_grid:
 		build_grid.grid.clear()
+	if _trees():
+		_trees().uncover_all()
 	# Road data itself is cleared by _reset_managers() right after this.
 
 
@@ -302,8 +305,7 @@ func _show_day_on_map(books: Dictionary) -> void:
 			continue
 		var res_id: String = production.keys()[0]
 		var made: float = float(production[res_id]) * b.assigned_staff.size() * BuildingManager.get_yield_multiplier(b)
-		var size: Vector2i = b.get_size()
-		FX.float_icon(n, Vector2(size.x * 32.0, 8.0), ResourceManager.get_item_icon_path(res_id), 44.0,
+		FX.float_icon(n, n.top(), ResourceManager.get_item_icon_path(res_id), 44.0,
 			"+%s" % (str(int(made)) if made >= 1.0 else "%.1f" % made))
 
 func _on_building_removed(building: PlacedBuilding) -> void:
@@ -320,7 +322,10 @@ func _on_building_removed(building: PlacedBuilding) -> void:
 		w.restore_details_rect(building.grid_origin, building.get_size())
 
 func _world() -> Node:
-	return get_node_or_null("TileMap")
+	return get_node_or_null("World")
+
+func _trees() -> Node:
+	return get_node_or_null("Trees")
 
 func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
 	_refresh_road_markers()
@@ -333,7 +338,7 @@ func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
 	if container:
 		var node = container.get_node_or_null(building.id)
 		if node:
-			node.position = Vector2(building.grid_origin.x * TILE_SIZE, building.grid_origin.y * TILE_SIZE)
+			node.position = Iso.footprint_center(building.grid_origin, building.get_size())
 
 func building_node(building: PlacedBuilding) -> Node:
 	var container = get_node_or_null("Buildings")
@@ -402,75 +407,23 @@ func _do_refresh_road_markers() -> void:
 		if n.has_method("update_road_marker"):
 			n.update_road_marker()
 
-func _on_road_painted(cell: Vector2i, road_type: String) -> void:
-	_spawn_road_node(cell, road_type)
+func _on_road_painted(cell: Vector2i, _road_type: String) -> void:
 	_refresh_road_markers()
 	var w = _world()
 	if w:
 		w.clear_detail(cell)
 
 func _on_road_erased(cell: Vector2i) -> void:
-	_remove_road_node(cell)
 	_refresh_road_markers()
 	var w = _world()
 	if w:
 		w.restore_detail(cell)
 
-# Roads join up: each cell shows one of 16 pieces from assets/roads/<type>_atlas
-# (4x4 tiles, index = N*1 + E*2 + S*4 + W*8 for neighbours that are also road,
-# trail or boardwalk), so straights, corners, T-junctions and crossroads draw
-# themselves. Painting or erasing a cell refreshes its neighbours too.
-const _ROAD_DIRS: Array = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
-
-static func road_links(cell: Vector2i) -> bool:
-	return RoadManager.is_road(cell) or MapLayout.is_path_like(cell)
-
-static func road_mask(cell: Vector2i) -> int:
-	var m := 0
-	for i in 4:
-		if road_links(cell + _ROAD_DIRS[i]):
-			m |= 1 << i
-	return m
-
-func _spawn_road_node(cell: Vector2i, road_type: String) -> void:
-	var container := get_node_or_null("Roads")
-	if not container:
-		return
-	var node_name := "road_%d_%d" % [cell.x, cell.y]
-	if container.has_node(node_name):
-		container.get_node(node_name).free()   # repainted with another surface
-	var sprite := Sprite2D.new()
-	sprite.name = node_name
-	sprite.centered = false
-	var tex: Texture2D = load("res://assets/roads/%s_atlas.png" % road_type)
-	if tex == null:
-		push_warning("[GameManager] Road texture not found: %s" % road_type)
-		return
-	sprite.texture = tex
-	sprite.region_enabled = true
-	sprite.position = Vector2(cell.x * TILE_SIZE, cell.y * TILE_SIZE)
-	container.add_child(sprite)
-	_refresh_road_piece(cell)
-	for d in _ROAD_DIRS:
-		_refresh_road_piece(cell + d)
-
-func _refresh_road_piece(cell: Vector2i) -> void:
-	var container := get_node_or_null("Roads")
-	var sprite := container.get_node_or_null("road_%d_%d" % [cell.x, cell.y]) as Sprite2D if container else null
-	if sprite == null:
-		return
-	var m := road_mask(cell)
-	sprite.region_rect = Rect2((m % 4) * TILE_SIZE, (m / 4) * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-
-func _remove_road_node(cell: Vector2i) -> void:
-	var container := get_node_or_null("Roads")
-	if not container:
-		return
-	var node := container.get_node_or_null("road_%d_%d" % [cell.x, cell.y])
-	if node:
-		node.free()
-	for d in _ROAD_DIRS:
-		_refresh_road_piece(cell + d)
+func _on_grove_cleared(cell: Vector2i) -> void:
+	if _trees():
+		_trees().fell(cell)
+	if _world():
+		_world().refresh_all()
 
 # ── Building / citizen visuals ────────────────────────────────────────────────
 
@@ -484,7 +437,7 @@ func _spawn_building_node(building: PlacedBuilding) -> void:
 		return
 	var node: BuildingNode = scene.instantiate()
 	node.name = building.id
-	node.position = Vector2(building.grid_origin.x * TILE_SIZE, building.grid_origin.y * TILE_SIZE)
+	node.position = Iso.footprint_center(building.grid_origin, building.get_size())
 	container.add_child(node)
 	node.setup(building)
 
@@ -496,7 +449,6 @@ func _spawn_citizen_node(npc: NPC, arriving: bool = false) -> void:
 	if not scene:
 		return
 	var citizen = scene.instantiate()
-	citizen.position = Vector2(randf_range(-300, 300), randf_range(-300, 300))
 	citizen.arriving = arriving
 	if citizen.has_method("setup"):
 		citizen.setup(npc)
@@ -524,14 +476,10 @@ func _update_travellers() -> void:
 		_spawn_traveller(container)
 
 func _spawn_traveller(container: Node) -> void:
-	var start = RoadManager.random_road_cell()
-	if start == null:
-		return
 	var scene = load(TRAVELLER_SCENE)
 	if not scene:
 		return
 	var trav = scene.instantiate()
-	trav.position = Vector2(start.x * TILE_SIZE + TILE_SIZE / 2.0, start.y * TILE_SIZE + TILE_SIZE / 2.0)
 	if trav.has_method("setup"):
 		trav.setup()
 	container.add_child(trav)
@@ -649,15 +597,15 @@ func _rebuild_visuals_from_save() -> void:
 	for npc in CitizenManager.citizens:
 		_spawn_citizen_node(npc)
 	for cell in RoadManager.road_cells:
-		_spawn_road_node(cell, RoadManager.road_cells[cell])
-		var w = _world()
-		if w:
-			w.clear_detail(cell)
+		if _world():
+			_world().clear_detail(cell)
+	if _trees():
+		_trees().resync()
 	_sync_port_visuals()
 	print("[GameManager] Visuals rebuilt from save.")
 
 # The boardwalk out to the port is rotten until the port is repaired.
 func _sync_port_visuals() -> void:
-	var world = get_node_or_null("TileMap")
+	var world = _world()
 	if world and world.has_method("set_port_repaired"):
 		world.set_port_repaired(BuildingManager.has_working_trade_port())

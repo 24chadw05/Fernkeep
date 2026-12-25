@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b7sgppxeo2hqn"]
 
-[ext_resource type="Texture2D" uid="uid://cr1iwiq08dl34" path="res://assets/tilesets/FERN_static_atlas.png" id="2_ground"]
-[ext_resource type="Script" uid="uid://b7g3qf8gijrnr" path="res://scripts/systems/WorldGenerator.gd" id="3_k2bbc"]
+[ext_resource type="Script" path="res://scripts/systems/World.gd" id="3_world"]
+[ext_resource type="Script" path="res://scripts/systems/Scenery.gd" id="4_scenery"]
 [ext_resource type="Script" uid="uid://bcj0b7hs23714" path="res://scripts/managers/CameraController.gd" id="5_vxy3g"]
 [ext_resource type="Script" uid="uid://btjuuua6laa30" path="res://scripts/systems/BuildGrid.gd" id="6_lueha"]
 [ext_resource type="Script" uid="uid://djguv7b268ar3" path="res://scripts/managers/GameManager.gd" id="7_gamemanager"]
@@ -33,53 +33,15 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/WelcomeBackPanel.tscn" id="34_welcomeback"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KitchenPanel.tscn" id="35_kitchen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TutorialOverlay.tscn" id="36_tutorial"]
-[ext_resource type="Script" uid="uid://bwwpicaemilvb" path="res://scripts/systems/FootpathOverlay.gd" id="37_footpaths"]
 [ext_resource type="Script" path="res://scripts/systems/Atmosphere.gd" id="38_atmosphere"]
-
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3pl5x"]
-texture = ExtResource("2_ground")
-texture_region_size = Vector2i(64, 64)
-0:0/0 = 0
-1:0/0 = 0
-2:0/0 = 0
-3:0/0 = 0
-4:0/0 = 0
-5:0/0 = 0
-6:0/0 = 0
-7:0/0 = 0
-8:0/0 = 0
-9:0/0 = 0
-10:0/0 = 0
-11:0/0 = 0
-12:0/0 = 0
-13:0/0 = 0
-14:0/0 = 0
-15:0/0 = 0
-16:0/0 = 0
-17:0/0 = 0
-18:0/0 = 0
-19:0/0 = 0
-20:0/0 = 0
-21:0/0 = 0
-22:0/0 = 0
-23:0/0 = 0
-24:0/0 = 0
-25:0/0 = 0
-26:0/0 = 0
-27:0/0 = 0
-
-[sub_resource type="TileSet" id="TileSet_efwbf"]
-tile_size = Vector2i(64, 64)
-sources/1 = SubResource("TileSetAtlasSource_3pl5x")
+[ext_resource type="Script" path="res://scripts/systems/Wildlife.gd" id="39_wildlife"]
 
 [node name="Node2D" type="Node2D" unique_id=1462415636]
+y_sort_enabled = true
 script = ExtResource("7_gamemanager")
 
-[node name="TileMap" type="TileMap" parent="." unique_id=1285371247]
-tile_set = SubResource("TileSet_efwbf")
-format = 2
-layer_0/name = "Ground"
-script = ExtResource("3_k2bbc")
+[node name="World" type="Node2D" parent="."]
+script = ExtResource("3_world")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1553979663]
 
@@ -244,20 +206,24 @@ grow_vertical = 2
 script = ExtResource("5_vxy3g")
 
 [node name="BuildGrid" type="Node2D" parent="." unique_id=1215959002]
+z_index = -4
 script = ExtResource("6_lueha")
 
-[node name="Footpaths" type="Node2D" parent="." unique_id=218817642]
-script = ExtResource("37_footpaths")
-
-[node name="Roads" type="Node2D" parent="." unique_id=463017417]
+[node name="Trees" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("4_scenery")
 
 [node name="Buildings" type="Node2D" parent="." unique_id=943095160]
+y_sort_enabled = true
 
 [node name="NPCs" type="Node2D" parent="." unique_id=948980052]
-z_index = 2
+y_sort_enabled = true
 
 [node name="Travellers" type="Node2D" parent="." unique_id=1595535589]
-z_index = 2
+y_sort_enabled = true
 
 [node name="Atmosphere" type="Node2D" parent="."]
 script = ExtResource("38_atmosphere")
+
+[node name="Wildlife" type="Node2D" parent="."]
+script = ExtResource("39_wildlife")

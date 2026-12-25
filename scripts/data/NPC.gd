@@ -40,6 +40,8 @@ var pay_happiness: float = 0.0    # wage vs fair wage for level  (-20 … +25)
 var housing_bonus: float = 0.0    # house tier/level quality     (0 … +8)
 var amenity_bonus: float = 0.0    # town variety/decor/roads/pop (0 … +15)
 var comfort_bonus: float = 0.0    # savings buffer + funded hobby (0 … +22)
+var room_bonus: float = 0.0      # furnished rooms at home and work (0 … +14)
+var beauty_bonus: float = 0.0    # decorations near their home       (0 … +8)
 var needs_penalty: float = 0.0    # skipped rent/food/kids/hobby (0 … +39)
 var treat_days: int = 0           # days left of cheer from a meal cooked for them
 var offroad_commute: bool = false # their last walk between home and work left the roads
@@ -62,6 +64,9 @@ func calculate_happiness() -> float:
 		base += housing_bonus
 	base += amenity_bonus
 	base += comfort_bonus
+	room_bonus = InteriorManager.comfort_for(self)
+	base += room_bonus
+	base += beauty_bonus
 	base -= needs_penalty
 	if treat_days > 0:
 		base += TREAT_BONUS
