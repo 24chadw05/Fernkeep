@@ -184,7 +184,7 @@ func _mood_card(npc: NPC) -> PanelContainer:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var col := UIKit.vbox(5)
 	card.add_child(col)
-	col.add_child(UIKit.stat_row("Happiness", "%d%%" % roundi(npc.happiness), UIKit.score_color(npc.happiness), "mood", "H2"))
+	col.add_child(UIKit.stat_row("Happiness", "%d%%" % roundi(npc.happiness), UIKit.score_color(npc.happiness), UIKit.mood(npc.happiness), "H2"))
 	col.add_child(UIKit.progress(npc.happiness, 100.0, "green" if npc.happiness >= 70.0 else ("gold" if npc.happiness >= 45.0 else "red"), 20))
 	for p in KitPeople.mood_parts(npc):
 		col.add_child(UIKit.stat_row(p[0], UIKit.signed_amount(p[1]), UIKit.GREEN if p[1] >= 0.0 else UIKit.RED, "", "Small"))

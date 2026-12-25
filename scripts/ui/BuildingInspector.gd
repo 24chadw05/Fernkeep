@@ -289,7 +289,7 @@ func _employee_card(npc: NPC) -> PanelContainer:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(UIKit.ellipsis(UIKit.label(npc.get_full_name(), "Strong")))
 	var chips := UIKit.flow(6, 5)
-	chips.add_child(UIKit.chip("mood", "%d%%" % roundi(npc.happiness), UIKit.score_tone(npc.happiness), "Happiness"))
+	chips.add_child(UIKit.chip(UIKit.mood(npc.happiness), "%d%%" % roundi(npc.happiness), UIKit.score_tone(npc.happiness), "Happiness"))
 	chips.add_child(UIKit.chip("wage", UIKit.amount(npc.daily_wage), "gold", "Wage a day"))
 	chips.add_child(KitPeople.fit_chip(npc.job_fit_bonus))
 	col.add_child(chips)
@@ -331,7 +331,7 @@ func _build_residents(b: PlacedBuilding) -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_child(UIKit.ellipsis(UIKit.label(npc.get_full_name(), "Strong")))
 		var chips := UIKit.flow(6, 5)
-		chips.add_child(UIKit.chip("mood", "%d%%" % roundi(npc.happiness), UIKit.score_tone(npc.happiness), "Happiness"))
+		chips.add_child(UIKit.chip(UIKit.mood(npc.happiness), "%d%%" % roundi(npc.happiness), UIKit.score_tone(npc.happiness), "Happiness"))
 		chips.add_child(UIKit.chip("gold", "%s %s" % [KitPeople.pay_word(npc), UIKit.amount(npc.daily_payment)], "gold", "Paid to you every day"))
 		col.add_child(chips)
 		row.add_child(col)

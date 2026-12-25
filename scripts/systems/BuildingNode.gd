@@ -252,7 +252,7 @@ func update_road_marker() -> void:
 	if need and _road_marker == null:
 		_road_marker = Sprite2D.new()
 		_road_marker.texture = load("res://assets/ui/icons/no_road.png")
-		_road_marker.scale = Vector2.ONE * 72.0 / _road_marker.texture.get_width()
+		_road_marker.scale = Vector2.ONE * 104.0 / _road_marker.texture.get_width()
 		_road_marker.z_index = 20
 		var y := -_height() - 14.0
 		_road_marker.position = Vector2(0, y)

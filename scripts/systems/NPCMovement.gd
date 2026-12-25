@@ -13,7 +13,8 @@ extends Walker
 
 const SHEET := "res://assets/characters/villager_%d_walk.png"
 
-var speed: float = 0.86            # cells a second
+var speed: float = 0.72            # cells a second
+const STRIDE_FPS := 22.0           # frames a second for each cell a second, so feet don't slide
 var npc_data: NPC = null
 var arriving: bool = false         # set by GameManager for a newcomer: walk in from the forest
 var _walking_in: bool = false      # on that first walk home (job or not)
@@ -161,7 +162,7 @@ func _walk_path(delta: float) -> void:
 		if not MapManager.is_road_like(next_cell):
 			_went_off_road = true
 			MapManager.add_wear(next_cell)
-	if step_to(Vector2(next_cell) + Vector2(0.5, 0.5), speed, delta):
+	if step_to(Vector2(next_cell) + Vector2(0.5, 0.5), speed, delta, speed * STRIDE_FPS):
 		_path.pop_front()
 
 # Record how this commute went; the happiness hit follows the flag.
@@ -176,7 +177,7 @@ func _wander(delta: float) -> void:
 	if _dwell > 0.0:
 		_dwell -= delta
 		return
-	if step_to(_wander_target, speed * 0.6, delta, 7.0):
+	if step_to(_wander_target, speed * 0.6, delta, speed * 0.6 * STRIDE_FPS):
 		if randf() < 0.3:
 			stand()
 			_dwell = randf_range(2.0, 6.0)

@@ -690,6 +690,7 @@ func _update_people() -> void:
 # recalculating emits that signal, which would call straight back in.
 func _update_mood(h: float) -> void:
 	_chips["mood"].label.text = "%d%%" % roundi(h)
+	(_chips["mood"].box.get_child(0).get_child(0) as TextureRect).texture = UIKit.icon(UIKit.mood(h))
 	_chips["mood"].label.add_theme_color_override("font_color", UIKit.CREAM_GREEN if h >= 70 else (UIKit.CREAM_GOLD if h >= 40 else UIKit.CREAM_RED))
 	_chips["mood"].box.tooltip_text = "City happiness: happy people work harder"
 

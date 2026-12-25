@@ -35,7 +35,7 @@ func _refresh() -> void:
 	list.add_child(head)
 
 	var tiles := UIKit.hbox(12)
-	tiles.add_child(UIKit.stat("mood", "%d%%" % roundi(npc.happiness), "Happiness", UIKit.score_color(npc.happiness)))
+	tiles.add_child(UIKit.stat(UIKit.mood(npc.happiness), "%d%%" % roundi(npc.happiness), "Happiness", UIKit.score_color(npc.happiness)))
 	tiles.add_child(UIKit.stat("gold", UIKit.num(npc.savings), "Savings", UIKit.GOLD))
 	tiles.add_child(UIKit.stat("clock", str(npc.days_in_town), "Days in town"))
 	list.add_child(tiles)

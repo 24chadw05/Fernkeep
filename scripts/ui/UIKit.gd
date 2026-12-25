@@ -59,7 +59,7 @@ const ICON_ALIASES := {
 # …and the plain glyph that stands in if none of those exist.
 const ICON_GLYPHS := {
 	"check": "check", "cross": "cross", "arrow_up": "up", "arrow_right": "arrow", "plus": "plus", "minus": "minus", "lock": "lock",
-	"info": "info", "sparkle": "sparkle", "clock": "clock", "potion": "sparkle", "warning": "warn", "sword": "star", "key": "lock",
+	"info": "info", "sparkle": "sparkle", "clock": "clock", "potion": "sparkle", "warning": "warn", "sword": "star", "key": "lock", "dot": "dot",
 }
 
 static var _cache: Dictionary = {}
@@ -98,6 +98,10 @@ static func icon(name: String) -> Texture2D:
 	if t == null and ICON_GLYPHS.has(name):
 		t = glyph(ICON_GLYPHS[name])
 	return t if t else tex("diamond")
+
+# The face that goes with a happiness score.
+static func mood(value: float) -> String:
+	return "stat_happy" if value >= 60.0 else ("stat_ok" if value >= 40.0 else "stat_sad")
 
 static func item_icon(res_id: String) -> Texture2D:
 	if res_id == "gold":

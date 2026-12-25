@@ -17,7 +17,7 @@ static func fit_chip(value: float) -> PanelContainer:
 		return UIKit.chip("check", "Great fit", "green", "Their skill suits this work: happier, and better at it")
 	if value < 0.0:
 		return UIKit.chip("cross", "Poor fit", "red", "They dislike this work")
-	return UIKit.chip("minus", "Fair fit", "plain", "Neither suited nor unsuited to this work")
+	return UIKit.chip("dot", "Fair fit", "plain", "Neither suited nor unsuited to this work")
 
 static func skill_name(npc: NPC) -> String:
 	return str(DataManager.get_citizen_skill(npc.good_skill).get("label", npc.good_skill.capitalize()))

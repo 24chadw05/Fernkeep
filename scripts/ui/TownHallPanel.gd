@@ -64,7 +64,7 @@ func _build_overview(list: VBoxContainer) -> void:
 	list.add_child(hero)
 	hero.add_child(_meter("level", "Level %d" % ProgressionManager.player_level, ProgressionManager.current_xp, ProgressionManager.xp_to_next_level,
 		"%s / %s XP" % [UIKit.num(ProgressionManager.current_xp), UIKit.num(ProgressionManager.xp_to_next_level)], "gold"))
-	hero.add_child(_meter("mood", _mood_word(p.happiness), p.happiness, 100.0, "%d%% happy" % roundi(p.happiness), "green" if p.happiness >= 60.0 else ("gold" if p.happiness >= 40.0 else "red")))
+	hero.add_child(_meter(UIKit.mood(p.happiness), _mood_word(p.happiness), p.happiness, 100.0, "%d%% happy" % roundi(p.happiness), "green" if p.happiness >= 60.0 else ("gold" if p.happiness >= 40.0 else "red")))
 	var next: float = ReputationManager.get_next_title_threshold()
 	hero.add_child(_meter("reputation", ReputationManager.get_title(), ReputationManager.reputation, maxf(next, ReputationManager.reputation),
 		"%s / %s" % [UIKit.num(ReputationManager.reputation), UIKit.num(next)] if next > 0.0 else UIKit.num(ReputationManager.reputation), "violet"))
