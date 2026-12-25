@@ -30,7 +30,16 @@ func set_picture(t: Texture2D) -> void:
 	icon = _blank
 	queue_redraw()
 
+# Greyed-out words read as a smudge with the dark outline still round them
+var _greyed := false
+func _outline() -> void:
+	if _greyed: add_theme_constant_override("outline_size", 0)
+	else: remove_theme_constant_override("outline_size")
+
 func _draw() -> void:
+	if disabled != _greyed:
+		_greyed = disabled
+		_outline.call_deferred()
 	if _pic == null:
 		return
 	var mode := get_draw_mode()

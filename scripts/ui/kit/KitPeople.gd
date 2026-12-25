@@ -99,7 +99,7 @@ static func ledger(npc: NPC, into: VBoxContainer) -> void:
 			into.add_child(UIKit.stat_row(e[0], ("−" if v > 0.0 else "") + UIKit.amount(v)))
 	into.add_child(HSeparator.new())
 	var net := wage - spent
-	into.add_child(UIKit.stat_row("Left over", ("+" if net >= 0.0 else "−") + UIKit.amount(absf(net)), UIKit.GREEN if net >= 0.0 else UIKit.RED, "", "Strong"))
+	into.add_child(UIKit.stat_row("Left over", UIKit.signed_amount(net), UIKit.GREEN if net >= 0.0 else UIKit.RED, "", "Strong"))
 
 # A business offering this person work. Pressing the button calls on_assign(id).
 static func job_row(npc: NPC, b: PlacedBuilding, on_assign: Callable) -> PanelContainer:

@@ -87,7 +87,7 @@ func _ready() -> void:
 	_action.add_theme_font_size_override("font_size", 30)
 	_action.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS     # the catch counts from the press, not the release
 	row.add_child(_action)
-	var pad := UIKit.spacer(0)          # as wide as the chip, so the button sits in the middle
+	var pad := Control.new()          # as wide as the chip, so the button sits in the middle
 	_casts.resized.connect(func(): pad.custom_minimum_size.x = _casts.size.x)
 	row.add_child(pad)
 

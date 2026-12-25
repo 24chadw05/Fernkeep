@@ -34,16 +34,17 @@ func show_for_building(building_id: String, variants: Array) -> void:
 	_building_id = building_id
 	_title.text = "Choose a style: %s" % str(DataManager.get_building(building_id).get("name", building_id))
 	UIKit.clear(_row)
+	var tight: bool = UIManager.is_compact()      # short screens: stay clear of the top bar
 	for variant in variants:
 		var b := KitButton.new()
 		b.theme_type_variation = "Row"
-		b.custom_minimum_size = Vector2(150, 164)
+		b.custom_minimum_size = Vector2(136 if tight else 150, 112 if tight else 164)
 		var col := UIKit.vbox(2, BoxContainer.ALIGNMENT_CENTER)
 		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		col.offset_top = 6; col.offset_bottom = -12
 		b.add_child(col)
 		var path: String = variant["path"]
-		col.add_child(UIKit.rect(UIKit.building_thumb(building_id, path), 104))
+		col.add_child(UIKit.rect(UIKit.building_thumb(building_id, path), 58 if tight else 104))
 		col.add_child(UIKit.centered(UIKit.label(variant["label"], "Strong")))
 		b.pressed.connect(func(): _on_sprite_chosen(path))
 		_row.add_child(b)

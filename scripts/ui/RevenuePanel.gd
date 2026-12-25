@@ -105,6 +105,6 @@ func _line(b: PlacedBuilding, detail: String, net: float) -> Button:
 	if detail != "":
 		col.add_child(UIKit.ellipsis(UIKit.label(detail, "Small")))
 	row.add_child(col)
-	row.add_child(UIKit.label(("0" if absf(net) < 0.05 else ("+" if net >= 0.0 else "−") + UIKit.amount(absf(net))), "Num", UIKit.GREEN if net >= 0.0 else UIKit.RED))
+	row.add_child(UIKit.label(UIKit.signed_amount(net), "Num", UIKit.GREEN if net >= 0.0 else UIKit.RED))
 	row.add_child(UIKit.glyph_rect("right", 18, Color("a87b3c")))
 	return btn

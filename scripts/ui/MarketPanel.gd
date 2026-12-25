@@ -98,8 +98,8 @@ func _update_row(res_id: String) -> void:
 	var cost := MarketManager.get_buy_price(res_id, n)
 	var gain := MarketManager.get_unit_sell_price(res_id) * n
 	r.price.text = "Buy at %s, sell at %s" % [UIKit.amount(MarketManager.get_unit_buy_price(res_id)), UIKit.amount(MarketManager.get_unit_sell_price(res_id))]
-	r.buy.text = "%s · %s" % ["Order" if MarketManager.is_ordered_good(res_id) else "Buy", UIKit.num(cost)]
-	r.sell.text = "Sell · %s" % UIKit.num(gain)
+	r.buy.text = "%s · %s" % ["Order" if MarketManager.is_ordered_good(res_id) else "Buy", UIKit.amount(cost)]
+	r.sell.text = "Sell · %s" % UIKit.amount(gain)
 	r.buy.disabled = not EconomyManager.can_afford(cost)
 	r.sell.disabled = not ResourceManager.can_afford(res_id, float(n))
 	# How today's price compares with the usual one

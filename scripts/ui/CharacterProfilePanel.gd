@@ -58,7 +58,7 @@ func _refresh() -> void:
 	var mv := UIKit.vbox(4)
 	mood.add_child(mv)
 	for p in KitPeople.mood_parts(npc):
-		mv.add_child(UIKit.stat_row(p[0], ("+" if p[1] >= 0.0 else "−") + UIKit.amount(absf(p[1])), UIKit.GREEN if p[1] >= 0.0 else UIKit.RED))
+		mv.add_child(UIKit.stat_row(p[0], UIKit.signed_amount(p[1]), UIKit.GREEN if p[1] >= 0.0 else UIKit.RED))
 	list.add_child(mood)
 
 	list.add_child(UIKit.section("Yesterday's purse"))

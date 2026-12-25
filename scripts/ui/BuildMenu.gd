@@ -372,6 +372,8 @@ func _on_sprite_selected(building_id: String, sprite_path: String) -> void:
 	_start_placement(building_id, sprite_path)
 
 func _start_placement(building_id: String, sprite_path: String) -> void:
+	if _sprite_panel:
+		_sprite_panel._slide_out()
 	var build_grid := _grid()
 	if build_grid:
 		build_grid.cancel_all_modes()

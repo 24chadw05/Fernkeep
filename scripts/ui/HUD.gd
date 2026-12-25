@@ -227,13 +227,14 @@ func _add_chip(parent: Control, id: String, icon: String, node_name: String, two
 	parent.add_child(box)
 	_chips[id] = {"box": box, "label": main, "sub": sub, "value": NAN, "tween": null}
 
-func _add_pin(parent: Control) -> void:
+func _add_pin(parent: Control) -> Control:
 	var line := ColorRect.new()
 	line.color = Color(0.85, 0.65, 0.35, 0.35)
 	line.custom_minimum_size = Vector2(2, 34)
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(line)
+	return line
 
 func _open_town_hall() -> void:
 	var th := BuildingManager.get_buildings_of_type("town_hall")
@@ -290,8 +291,10 @@ func _build_right() -> void:
 	_add_chip(row, "people", "people", "PeopleChip", true, func(): SignalBus.open_citizen_panel.emit())
 	_add_pin(row)
 	_add_chip(row, "mood", "mood", "MoodChip", false, func(): SignalBus.open_citizen_panel.emit())
-	_add_pin(row)
+	var pin := _add_pin(row)
 	_add_chip(row, "fame", "reputation", "FameChip", true, _open_town_hall)
+	var fame: Control = _chips.fame.box          # hidden when there's no room, and its divider with it
+	fame.visibility_changed.connect(func(): pin.visible = fame.visible)
 	news_button = UIKit.disc_button(UIKit.icon("news"), "paper", func(): SignalBus.open_news_panel.emit(), 86)
 	news_button.name = "NewsButton"
 	news_button.tooltip_text = "Town news"
