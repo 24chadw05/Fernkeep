@@ -7,8 +7,8 @@ extends KitPanel
 const ROOM := Vector2(1260, 950)       # the pictures' framing, in pixels
 const ORIGIN := Vector2(560, 330)      # the room's back corner within it
 const SPOTS := {                       # where people stand, in room units (x, y)
-	"house": [Vector2(2.0, 1.6), Vector2(4.2, 2.5), Vector2(1.9, 3.6), Vector2(2.35, 2.0)],
-	"tavern": [Vector2(1.5, 1.8), Vector2(2.3, 2.6), Vector2(4.4, 1.5), Vector2(2.1, 3.6)],
+	"house": [Vector2(2.0, 1.6), Vector2(1.9, 3.6), Vector2(3.6, 3.85), Vector2(1.0, 1.5)],
+	"tavern": [Vector2(1.5, 1.8), Vector2(4.4, 1.5), Vector2(2.1, 3.6), Vector2(2.3, 2.6)],
 	"market": [Vector2(2.5, 2.45), Vector2(1.2, 1.9), Vector2(3.8, 1.6), Vector2(2.4, 3.4)],
 	"guild_hall": [Vector2(2.3, 1.6), Vector2(3.9, 2.3), Vector2(1.3, 2.4)],
 	"blacksmith": [Vector2(1.7, 1.9), Vector2(2.4, 3.1), Vector2(3.9, 2.4)],
@@ -68,7 +68,7 @@ func _refresh() -> void:
 	var inc := InteriorManager.local_effect(building, "income")
 	if inc > 0: _facts.add_child(UIKit.chip("gold", "+%d%% takings" % roundi(inc * 100.0), "green"))
 	var com := InteriorManager.local_effect(building, "comfort")
-	if com > 0: _facts.add_child(UIKit.chip("heart", "+%d happiness" % int(com), "red"))
+	if com > 0: _facts.add_child(UIKit.chip("heart", "+%d happiness" % int(com), "green"))
 	UIKit.clear(_cards)
 	for i in items:
 		_cards.add_child(_card(i))
