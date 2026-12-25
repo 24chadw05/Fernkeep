@@ -38,6 +38,10 @@ func _go(phase: String) -> void:
 	_refresh()
 	settle()
 
+# On a phone the picture gives way to the choices beneath it.
+func _tall() -> float:
+	return 230.0 if get_viewport_rect().size.y > 900.0 else 110.0
+
 func _banner(place: String, tall: float) -> Control:
 	var path := "res://assets/ui/kit/scene_%s.jpg" % place
 	var box := UIKit.card("WellDark")
@@ -126,7 +130,7 @@ func _choose_party(list: VBoxContainer) -> void:
 func _status(list: VBoxContainer) -> void:
 	var run := AdventureManager.run
 	var p := AdventureManager.posting(run["posting"])
-	list.add_child(_banner(p["place"], 230))
+	list.add_child(_banner(p["place"], _tall()))
 	var f := UIKit.flow(10, 8)
 	for i in AdventureManager.HEARTS:
 		f.add_child(UIKit.icon_rect("heart", 40, Color.WHITE if i < int(run["hearts"]) else Color(0.25, 0.2, 0.18, 0.4)))
@@ -179,7 +183,7 @@ func _wrap_up() -> void:
 	_go("end")
 
 func _finish(list: VBoxContainer) -> void:
-	list.add_child(_banner(AdventureManager.posting(_end["posting"])["place"], 230))
+	list.add_child(_banner(AdventureManager.posting(_end["posting"])["place"], _tall()))
 	list.add_child(UIKit.centered(UIKit.label("Quest complete" if _end["done"] else ("Limping home" if _end["beaten"] else "Home for supper"), "Display")))
 	var t: String = _end["text"] if _end["done"] else ("Half of what you found is somewhere on the road behind you. The stories, at least, are all yours." if _end["beaten"] else "You kept everything you found. The notice will find somebody else.")
 	var words := UIKit.label(t, "Body", UIKit.INK, true)

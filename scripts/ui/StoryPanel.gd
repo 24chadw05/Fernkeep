@@ -73,10 +73,20 @@ func _busy() -> bool:
 			return true
 	return false
 
+# Keep clear of notches and rounded corners on narrow screens.
+func _fit() -> void:
+	var safe := UIManager.safe_insets()
+	var half := minf(660.0, (get_viewport_rect().size.x - safe.x - safe.z) / 2.0 - 20.0)
+	var mid := (safe.x - safe.z) / 2.0
+	_box.offset_left = mid - half
+	_box.offset_right = mid + half
+	_box.offset_bottom = -maxf(48.0, safe.w + 12.0)
+
 func _show(entry: Dictionary) -> void:
 	_now = entry
 	var q: Dictionary = entry["quest"]
 	var npc := QuestManager.get_speaker(q)
+	_fit()
 	UIKit.clear(_face)
 	_face.add_child(UIKit.portrait_frame(npc, 210))
 	_name.text = ("%s, %s" % [npc.get_full_name(), RecipeManager.pretty_name(npc.good_skill)]) if npc else str(q["name"])
