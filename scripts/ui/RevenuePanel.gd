@@ -108,3 +108,6 @@ func _line(b: PlacedBuilding, detail: String, net: float) -> Button:
 	row.add_child(UIKit.label(UIKit.signed_amount(net), "Num", UIKit.GREEN if net >= 0.0 else UIKit.RED))
 	row.add_child(UIKit.glyph_rect("right", 18, Color("a87b3c")))
 	return btn
+
+func show_panel() -> void:
+	open_panel()

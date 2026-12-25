@@ -87,3 +87,6 @@ var _quiet := false
 func refresh_if_open(_a = null, _b = null, _c = null) -> void:
 	if not _quiet:
 		super.refresh_if_open()
+
+func show_panel() -> void:
+	open_panel()

@@ -141,3 +141,6 @@ func _uses(res_id: String) -> Array:
 	if res_id in BUILD:
 		out.append("Upgrading buildings")
 	return out
+
+func show_panel() -> void:
+	open_panel()

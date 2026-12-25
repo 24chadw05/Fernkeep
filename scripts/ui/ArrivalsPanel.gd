@@ -68,3 +68,6 @@ func _card(npc: NPC, can_accept: bool) -> Control:
 	buttons.add_child(UIKit.button("Turn away", "paper", func(): CitizenManager.decline_arrival(npc), "", Vector2(176, 62)))
 	row.add_child(buttons)
 	return card
+
+func show_panel() -> void:
+	open_panel()
