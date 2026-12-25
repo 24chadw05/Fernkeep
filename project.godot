@@ -70,7 +70,7 @@ theme/custom="res://ui_theme.tres"
 
 textures/vram_compression/import_etc2_astc=true
 
-textures/canvas_textures/default_texture_filter=0
+textures/canvas_textures/default_texture_filter=2
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

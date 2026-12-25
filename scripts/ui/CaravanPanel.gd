@@ -1,123 +1,93 @@
-extends Control
+extends KitPanel
 
-# Caravan deals window — one-time offers from the visiting merchant caravan.
-
-@onready var title_label: Label = $Panel/Title
-@onready var subtitle_label: Label = $Panel/SubTitle
-@onready var close_button: Button = $Panel/CloseButton
-@onready var deal_list: VBoxContainer = $Panel/Scroll/DealList
+# The travelling caravan's one-time deals, each laid out as "you give → you get".
 
 func _ready() -> void:
-	visible = false
+	make_window("Caravan", Vector2(1080, 840), "blue", "caravan")
 	SignalBus.open_caravan_panel.connect(show_panel)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
-	CaravanManager.deals_changed.connect(func():
-		if visible:
-			_rebuild()
-	)
-	CaravanManager.caravan_departed.connect(func(): visible = false)
+	CaravanManager.deals_changed.connect(refresh_if_open)
+	CaravanManager.caravan_departed.connect(close_panel)
+	EconomyManager.gold_changed.connect(refresh_if_open)
 
 func show_panel() -> void:
 	if not CaravanManager.active:
-		SignalBus.show_notification.emit("No caravan in town right now.")
+		SignalBus.show_notification_timed.emit("There's no caravan in town just now.", 1.6)
 		return
-	_rebuild()
-	visible = true
+	open_panel()
 
-func _rebuild() -> void:
-	for child in deal_list.get_children():
-		child.queue_free()
+func _refresh() -> void:
+	win.set_title(CaravanManager.caravan_name)
+	UIKit.clear(win.header)
+	var chips := UIKit.flow(8, 8)
+	chips.add_child(UIKit.chip("clock", "Leaves in %s" % UIKit.plural(CaravanManager.days_left, "day"), "red" if CaravanManager.days_left <= 1 else "plain"))
+	chips.add_child(UIKit.chip("gold", "%s in your purse" % UIKit.num(EconomyManager.gold), "gold"))
+	win.header.add_child(chips)
+	var list := win.list(12)
+	UIKit.clear(list)
+	for i in CaravanManager.deals.size():
+		list.add_child(_deal(i))
 
-	title_label.text = "🐫 %s" % CaravanManager.caravan_name
-	subtitle_label.text = "Leaving in %d day(s)  •  One-time deals — take them or lose them" % CaravanManager.days_left
-
-	for i in range(CaravanManager.deals.size()):
-		deal_list.add_child(_make_deal_row(i))
-		deal_list.add_child(HSeparator.new())
-
-func _pretty(res: String) -> String:
-	return ResourceManager.get_item_label(res)
-
-func _deal_description(deal: Dictionary) -> Array:
-	# Returns [headline, detail]
-	match deal["kind"]:
+func _deal(index: int) -> PanelContainer:
+	var d: Dictionary = CaravanManager.deals[index]
+	var give_res := "gold"
+	var give := float(d["gold"])
+	var get_res := "gold"
+	var gets := float(d["gold"])
+	var title := "A fair swap"
+	var note := UIKit.chip("scales", "No gold changes hands", "blue")
+	match str(d["kind"]):
 		"buy":
-			return [
-				"BUY — %d× %s" % [deal["get_qty"], _pretty(deal["get_res"])],
-				"Pay %.0f gold (≈30%% below market)" % deal["gold"],
-			]
+			get_res = d["get_res"]; gets = d["get_qty"]
+			title = "They're selling"
+			note = UIKit.chip("scales", "30% under market price", "green")
 		"sell":
-			return [
-				"SELL — %d× %s" % [deal["give_qty"], _pretty(deal["give_res"])],
-				"They pay %.0f gold (well over market rate)" % deal["gold"],
-			]
-		"barter":
-			return [
-				"BARTER — %d× %s  ⇄  %d× %s" % [
-					deal["give_qty"], _pretty(deal["give_res"]),
-					deal["get_qty"], _pretty(deal["get_res"]),
-				],
-				"A straight swap — no gold changes hands",
-			]
-	return ["Deal", ""]
-
-func _kind_color(kind: String) -> Color:
-	match kind:
-		"buy":
-			return Color(0.55, 0.42, 0.05)
-		"sell":
-			return Color(0.15, 0.45, 0.12)
-	return Color(0.25, 0.28, 0.55)
-
-func _make_deal_row(index: int) -> HBoxContainer:
-	var deal: Dictionary = CaravanManager.deals[index]
-	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(0, 130)
-	row.add_theme_constant_override("separation", 16)
-
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-
-	var desc = _deal_description(deal)
-	var head_lbl := Label.new()
-	head_lbl.text = desc[0]
-	head_lbl.add_theme_font_size_override("font_size", 32)
-	head_lbl.add_theme_color_override("font_color", _kind_color(deal["kind"]))
-	head_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(head_lbl)
-
-	var detail_lbl := Label.new()
-	detail_lbl.text = desc[1] + _stock_note(deal)
-	detail_lbl.add_theme_font_size_override("font_size", 24)
-	detail_lbl.add_theme_color_override("font_color", Color(0.34, 0.25, 0.15))
-	detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(detail_lbl)
-
-	row.add_child(info)
-
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(240, 88)
-	btn.add_theme_font_size_override("font_size", 30)
-	if deal["taken"]:
-		btn.text = "Traded ✓"
-		btn.disabled = true
+			give_res = d["give_res"]; give = d["give_qty"]
+			title = "They're buying"
+			note = UIKit.chip("scales", "Well over the market rate", "green")
+		_:
+			give_res = d["give_res"]; give = d["give_qty"]
+			get_res = d["get_res"]; gets = d["get_qty"]
+	var have: float = EconomyManager.gold if give_res == "gold" else ResourceManager.get_amount(give_res)
+	var taken: bool = d["taken"]
+	var card := UIKit.card("CardOff" if taken else "")
+	var row := UIKit.hbox(18)
+	card.add_child(row)
+	var col := UIKit.vbox(8, BoxContainer.ALIGNMENT_CENTER)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UIKit.label(title, "H2"))
+	var f := UIKit.flow(8, 6)
+	f.add_child(note)
+	col.add_child(f)
+	row.add_child(col)
+	row.add_child(_side("You give", give_res, give, "have %s" % UIKit.num(floorf(have)), have >= give))
+	row.add_child(UIKit.glyph_rect("arrow", 40, Color("a87b3c")))
+	row.add_child(_side("You get", get_res, gets, "Gold" if get_res == "gold" else ResourceManager.get_item_label(get_res), true))
+	var b: Button
+	if taken:
+		b = UIKit.button("Traded", "paper", Callable(), "check", Vector2(170, 80))
+		b.disabled = true
 	else:
-		btn.text = "Trade"
-		btn.pressed.connect(func(): _on_trade(index))
-	row.add_child(btn)
+		b = UIKit.button("Trade", "green", func(): _on_trade(index), "", Vector2(170, 80))
+		b.disabled = have < give
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(b)
+	return card
 
-	return row
-
-func _stock_note(deal: Dictionary) -> String:
-	if deal["kind"] in ["sell", "barter"]:
-		var have = int(ResourceManager.get_amount(deal["give_res"]))
-		return "   (you have %d)" % have
-	return "   (you have %.0f gold)" % EconomyManager.gold
+func _side(caption: String, res: String, amount: float, under: String, ok: bool) -> VBoxContainer:
+	var col := UIKit.vbox(0, BoxContainer.ALIGNMENT_CENTER)
+	col.custom_minimum_size = Vector2(142, 0)
+	col.add_child(UIKit.centered(UIKit.label(caption.to_upper(), "Caption")))
+	var slot := UIKit.item_slot(res, amount, 88)
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(slot)
+	col.add_child(UIKit.centered(UIKit.label(under, "Small", UIKit.MUTED if ok else UIKit.RED)))
+	return col
 
 func _on_trade(index: int) -> void:
 	var blocker = CaravanManager.accept_deal(index)
 	if blocker != "":
-		SignalBus.show_notification.emit(blocker)
-	_rebuild()
+		SignalBus.show_notification_timed.emit(blocker, 1.6)
+	else:
+		AudioManager.play("coin")
+	_refresh()
+	settle()

@@ -1,225 +1,110 @@
-extends Control
+extends KitPanel
 
-# Player cash-flow ledger: actual gold moved today (from EconomyManager's
-# daily counters) plus a projected per-day breakdown of every recurring
-# income source and cost. Opened from the Revenue button in the HUD.
+# The town's books: what today has brought in, and what a day like today is
+# worth, business by business. Opened from the purse in the HUD or the Ledger.
 
-@onready var subtitle_label: Label = $Panel/SubTitle
-@onready var close_button: Button = $Panel/CloseButton
-@onready var today_label: Label = $Panel/TodayLabel
-@onready var projected_label: Label = $Panel/ProjectedLabel
-@onready var ledger_list: VBoxContainer = $Panel/ScrollContainer/LedgerList
-
-const INK_GREEN := Color(0.15, 0.45, 0.12)
-const INK_RED := Color(0.62, 0.15, 0.1)
-const INK_AMBER := Color(0.55, 0.42, 0.05)
-const INK_SEPIA := Color(0.42, 0.33, 0.22)
+var _today: Dictionary = {}
+var _busy := false     # the projection emits city_happiness_updated
 
 func _ready() -> void:
-	visible = false
-	SignalBus.open_revenue_panel.connect(show_panel)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
+	make_window("The Ledger", Vector2(1180, 900), "gold", "ledger")
+	SignalBus.open_revenue_panel.connect(open_panel)
 	# Live totals every income tick; full rebuild only when the city changes
-	BuildingManager.income_tick.connect(func(_t): _update_summary_if_visible())
-	TimeManager.new_day.connect(func(_d, _s, _y): _refresh_if_visible())
-	CitizenManager.citizen_assigned.connect(func(_n, _b): _refresh_if_visible())
-	CitizenManager.housing_updated.connect(_refresh_if_visible)
-	BuildingManager.building_placed.connect(func(_b): _refresh_if_visible())
-	BuildingManager.building_removed.connect(func(_b): _refresh_if_visible())
-	BuildingManager.building_upgraded.connect(func(_b): _refresh_if_visible())
+	BuildingManager.income_tick.connect(func(_t): if visible: _update_today())
+	TimeManager.new_day.connect(func(_d, _s, _y): refresh_if_open())
+	CitizenManager.citizen_assigned.connect(refresh_if_open)
+	CitizenManager.housing_updated.connect(refresh_if_open)
+	BuildingManager.building_placed.connect(refresh_if_open)
+	BuildingManager.building_removed.connect(refresh_if_open)
+	BuildingManager.building_upgraded.connect(refresh_if_open)
+	var tiles := UIKit.hbox(12)
+	win.header.add_child(tiles)
+	for t in [["earned", "arrow_up", "Earned today"], ["spent", "gold", "Spent today"], ["held", "clock", "Held till payday"], ["profit", "ledger", "Profit a day"]]:
+		_today[t[0]] = UIKit.stat(t[1], "", t[2])
+		tiles.add_child(_today[t[0]])
 
-func _refresh_if_visible() -> void:
-	if visible:
-		_rebuild()
+func _update_today() -> void:
+	UIKit.set_stat(_today.earned, UIKit.signed(EconomyManager.daily_income), "", UIKit.GREEN)
+	UIKit.set_stat(_today.spent, UIKit.signed(-EconomyManager.daily_expenses), "", UIKit.RED if EconomyManager.daily_expenses >= 1.0 else UIKit.INK)
+	UIKit.set_stat(_today.held, UIKit.num(EconomyManager.pending_revenue), "", UIKit.GOLD)
 
-func _update_summary_if_visible() -> void:
-	if visible:
-		_update_summary(_projection())
+func _refresh() -> void:
+	if _busy:
+		return
+	_busy = true
+	var p := KitLedger.projection()
+	_busy = false
+	_update_today()
+	var profit: float = p.income - p.wages
+	UIKit.set_stat(_today.profit, UIKit.signed(profit), "", UIKit.GREEN if profit >= 0.0 else UIKit.RED)
+	var list := win.list(8)
+	UIKit.clear(list)
 
-func show_panel() -> void:
-	_rebuild()
-	visible = true
+	# Where the money comes from, as one bar
+	list.add_child(UIKit.section("Where a day's gold comes from", "+%s a day" % UIKit.num(p.income)))
+	list.add_child(_split([["Business", p.revenue, "gold"], ["Rent and tax", p.rent, "green"], ["Town income", p.baseline, "blue"], ["Groceries", p.groceries, "violet"]], p.income))
 
-# ── Projection math ───────────────────────────────────────────────────────────
-# A game day is 60 real seconds, so income-per-minute IS income-per-day.
-
-func _projection() -> Dictionary:
-	var mults = RecipeManager.get_income_multiplier() * TimeManager.get_income_multiplier() * PrestigeManager.get_income_multiplier()
-	var businesses: Array = []
-	var houses: Array = []
-	var total_revenue := 0.0
-	var total_wages := 0.0
-	var total_rent := 0.0
-
-	for b in BuildingManager.placed_buildings:
-		if not b.is_active:
-			continue
-		if b.building_id == "house":
-			var rent := 0.0
-			for npc_id in b.assigned_residents:
-				var npc = CitizenManager.get_citizen_by_id(npc_id)
-				if npc:
-					rent += npc.daily_payment
-			houses.append({"b": b, "rent": rent})
-			total_rent += rent
-			continue
-
-		var revenue = BuildingManager.get_live_income_per_minute(b) * mults
-		var wages := 0.0
-		for npc_id in b.assigned_staff:
-			var npc = CitizenManager.get_citizen_by_id(npc_id)
-			if npc:
-				wages += npc.daily_wage
-		# Skip pure decor (no income, no staff)
-		if revenue <= 0.0 and wages <= 0.0 and b.get_staff_slots() <= 0:
-			continue
-		businesses.append({"b": b, "revenue": revenue, "wages": wages})
-		total_revenue += revenue
-		total_wages += wages
-
-	var happiness = CitizenManager.calculate_city_happiness()
-	# A game day is 60 s, so the per-second town tick x60 is the per-day figure.
-	var baseline = EconomyManager.BASELINE_GOLD_PER_SECOND * 60.0 * (happiness / 100.0) * mults
-
-	var groceries := 0.0
-	if BuildingManager.has_building_type("market"):
-		for c in CitizenManager.citizens:
-			groceries += CitizenManager.get_daily_food_cost(c)
-
-	var homeless := 0
-	for c in CitizenManager.citizens:
-		if c.house_building_id == "":
-			homeless += 1
-
-	return {
-		"businesses": businesses, "houses": houses,
-		"revenue": total_revenue, "wages": total_wages, "rent": total_rent,
-		"baseline": baseline, "groceries": groceries, "homeless": homeless,
-		"income": total_revenue + total_rent + baseline + groceries,
-	}
-
-# ── UI ────────────────────────────────────────────────────────────────────────
-
-func _update_summary(p: Dictionary) -> void:
-	subtitle_label.text = TimeManager.get_display_string()
-	today_label.text = "Today so far:  +%.0f earned  •  −%.0f spent  •  %.0f held for payday" % [
-		EconomyManager.daily_income, EconomyManager.daily_expenses,
-		EconomyManager.pending_revenue,
-	]
-	var profit = p.income - p.wages
-	projected_label.text = "Projected:  +%.0f g/day income  •  −%.0f g/day wages  •  profit %+.0f g/day" % [
-		p.income, p.wages, profit,
-	]
-	projected_label.add_theme_color_override("font_color", INK_GREEN if profit >= 0.0 else INK_RED)
-
-func _rebuild() -> void:
-	for child in ledger_list.get_children():
-		child.queue_free()
-
-	var p = _projection()
-	_update_summary(p)
-
-	# ── Businesses ──
-	_add_header("BUSINESSES")
+	list.add_child(UIKit.section("Businesses", "wages %s a day" % UIKit.signed(-p.wages)))
 	if p.businesses.is_empty():
-		_add_note("No businesses yet — build a tavern, farm, or shop.")
-	for entry in p.businesses:
-		var b = entry.b
-		var card := PanelContainer.new()
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 2)
-		card.add_child(box)
+		list.add_child(UIKit.note("No businesses yet. A tavern, a farm or a shop will change that.", "plain"))
+	p.businesses.sort_custom(func(x, y): return x.revenue - x.wages > y.revenue - y.wages)
+	for e in p.businesses:
+		list.add_child(_line(e.b, "%s in · %s in wages" % [UIKit.amount(e.revenue), UIKit.amount(e.wages)] if e.wages > 0.0 else ("No staff" if e.b.assigned_staff.is_empty() else ""), e.revenue - e.wages))
 
-		var name_lbl := Label.new()
-		name_lbl.text = "%s  (T%dL%d)" % [b.get_display_name(), b.tier, b.level]
-		name_lbl.add_theme_font_size_override("font_size", 26)
-		box.add_child(name_lbl)
-
-		var stats := HFlowContainer.new()
-		stats.add_theme_constant_override("h_separation", 24)
-		stats.add_child(_stat_label("Revenue  +%.0f g/day" % entry.revenue, INK_GREEN))
-		if entry.wages > 0.0:
-			stats.add_child(_stat_label("Wages  −%.0f g/day" % entry.wages, INK_RED))
-		var net = entry.revenue - entry.wages
-		stats.add_child(_stat_label("Net  %+.0f g/day" % net, INK_GREEN if net >= 0.0 else INK_RED))
-		box.add_child(stats)
-		ledger_list.add_child(card)
-
-	# ── Housing ──
-	_add_header("HOUSING — RENT & TAX")
+	list.add_child(UIKit.section("Homes"))
 	if p.houses.is_empty():
-		_add_note("No houses yet.")
-	for entry in p.houses:
-		var b = entry.b
-		var row := HFlowContainer.new()
-		row.add_theme_constant_override("h_separation", 24)
-		row.add_child(_stat_label("%s  (T%dL%d)  •  %d resident(s)" % [
-			b.get_display_name(), b.tier, b.level, b.assigned_residents.size()
-		], Color(0.227, 0.157, 0.094)))
-		row.add_child(_stat_label("+%.0f g/day" % entry.rent, INK_GREEN))
-		ledger_list.add_child(row)
+		list.add_child(UIKit.note("No houses yet.", "plain"))
+	for e in p.houses:
+		list.add_child(_line(e.b, UIKit.plural(e.b.assigned_residents.size(), "resident"), e.rent))
 	if p.homeless > 0:
-		_add_note("%d citizen(s) are homeless and pay nothing — build more houses." % p.homeless)
+		list.add_child(UIKit.note("%s no home and %s nothing. Build more houses." % ["1 citizen has" if p.homeless == 1 else "%d citizens have" % p.homeless, "pays" if p.homeless == 1 else "pay"], "red", "warn"))
+	if not BuildingManager.has_building_type("market"):
+		list.add_child(UIKit.note("Without a market your citizens buy food from elsewhere, and you see none of that money.", "amber", "info"))
+	list.add_child(UIKit.section("How payday works"))
+	list.add_child(UIKit.label("Business and town income is held until the day ends. Wages come out of it first and the rest lands in your purse. Rent, quests, trades and building work move gold right away.", "Small", null, true))
 
-	# ── Other income ──
-	_add_header("OTHER INCOME")
-	var base_row := HFlowContainer.new()
-	base_row.add_theme_constant_override("h_separation", 24)
-	base_row.add_child(_stat_label("Town income (happiness-driven)", Color(0.227, 0.157, 0.094)))
-	base_row.add_child(_stat_label("+%.0f g/day" % p.baseline, INK_GREEN))
-	ledger_list.add_child(base_row)
-	if BuildingManager.has_building_type("market"):
-		var groc_row := HFlowContainer.new()
-		groc_row.add_theme_constant_override("h_separation", 24)
-		groc_row.add_child(_stat_label("Groceries spent at your market", Color(0.227, 0.157, 0.094)))
-		groc_row.add_child(_stat_label("~+%.0f g/day" % p.groceries, INK_GREEN))
-		ledger_list.add_child(groc_row)
-	else:
-		_add_note("No market — citizens buy imported food and you see none of it.")
+func _split(parts: Array, total: float) -> Control:
+	var card := UIKit.card()
+	var col := UIKit.vbox(10)
+	card.add_child(col)
+	var bar := UIKit.hbox(3)
+	bar.custom_minimum_size = Vector2(0, 28)
+	col.add_child(bar)
+	var key := UIKit.flow(22, 4)
+	col.add_child(key)
+	for e in parts:
+		if e[1] <= 0.0 or total <= 0.0:
+			continue
+		var seg := UIKit.progress(1, 1, e[2], 28)
+		seg.size_flags_stretch_ratio = e[1] / total
+		seg.custom_minimum_size.x = 26
+		seg.tooltip_text = e[0]
+		bar.add_child(seg)
+		var k := UIKit.hbox(8)
+		var dot := UIKit.glyph_rect("dot", 20, {"gold": Color("d99a22"), "green": Color("5d9b34"), "blue": Color("4486b4"), "violet": Color("8a5fbd")}[e[2]])
+		k.add_child(dot)
+		k.add_child(UIKit.label(e[0], "Small"))
+		k.add_child(UIKit.label("+" + UIKit.amount(e[1]), "NumSmall"))
+		key.add_child(k)
+	return card
 
-	# ── Totals ──
-	_add_header("DAILY TOTALS")
-	_add_total_row("Business revenue", p.revenue, INK_GREEN)
-	_add_total_row("Rent & tax", p.rent, INK_GREEN)
-	_add_total_row("Town income", p.baseline, INK_GREEN)
-	if p.groceries > 0.0:
-		_add_total_row("Groceries", p.groceries, INK_GREEN)
-	_add_total_row("Wages", -p.wages, INK_RED)
-	var profit = p.income - p.wages
-	var profit_lbl := Label.new()
-	profit_lbl.text = "PROFIT:  %+.0f gold / day" % profit
-	profit_lbl.add_theme_font_size_override("font_size", 30)
-	profit_lbl.add_theme_color_override("font_color", INK_GREEN if profit >= 0.0 else INK_RED)
-	ledger_list.add_child(profit_lbl)
-	_add_note("Business and town revenue is held until payday: at the end of each day wages come out of it and the remainder is banked in one lump. Rent, groceries, quests, market trades and construction move gold immediately.")
-
-func _stat_label(text: String, color: Color) -> Label:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 24)
-	lbl.add_theme_color_override("font_color", color)
-	return lbl
-
-func _add_header(text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
-	ledger_list.add_child(lbl)
-	ledger_list.add_child(HSeparator.new())
-
-func _add_note(text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", INK_SEPIA)
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ledger_list.add_child(lbl)
-
-func _add_total_row(label: String, amount: float, color: Color) -> void:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 24)
-	row.add_child(_stat_label(label, Color(0.227, 0.157, 0.094)))
-	row.add_child(_stat_label("%+.0f g/day" % amount, color))
-	ledger_list.add_child(row)
+func _line(b: PlacedBuilding, detail: String, net: float) -> Button:
+	var btn := KitButton.new()
+	btn.theme_type_variation = "Row"
+	btn.squash = 0.98
+	btn.custom_minimum_size = Vector2(0, 80)
+	btn.pressed.connect(func(): SignalBus.open_building_inspector.emit(b))
+	var row := UIKit.hbox(14)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 14; row.offset_right = -18; row.offset_top = 5; row.offset_bottom = -9
+	btn.add_child(row)
+	row.add_child(UIKit.rect(UIKit.building_thumb(b.building_id, b.sprite_path), 60))
+	var col := UIKit.vbox(-3, BoxContainer.ALIGNMENT_CENTER)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UIKit.ellipsis(UIKit.label(b.get_display_name(), "Strong")))
+	if detail != "":
+		col.add_child(UIKit.ellipsis(UIKit.label(detail, "Small")))
+	row.add_child(col)
+	row.add_child(UIKit.label(("0" if absf(net) < 0.05 else ("+" if net >= 0.0 else "−") + UIKit.amount(absf(net))), "Num", UIKit.GREEN if net >= 0.0 else UIKit.RED))
+	row.add_child(UIKit.glyph_rect("right", 18, Color("a87b3c")))
+	return btn

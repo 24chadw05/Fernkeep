@@ -11,200 +11,162 @@ class_name ConfirmPopup
 #   {"type": "row",     "label": "...", "old": "...", "new": "...", "highlight": 1/-1/0}
 #   {"type": "note",    "text": "..."}
 #   {"type": "unlock",  "text": "..."}
-#   {"type": "cost",    "text": "..."}
+#   {"type": "cost",    "text": "..."}   or {"type": "cost", "cost": {"gold": 120, "wood": 5}}
+#   {"type": "warn",    "text": "..."}
+#
+# The popup lives on its own layer, so it centres on the screen no matter how
+# small a panel it was added to. `role` colours the confirm button.
 
+var role := "green"
 var _on_confirm: Callable = Callable()
+var _layer: CanvasLayer
+var _root: Control
+var _box: PanelContainer
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	# Esc and tapping outside a window clear everything, a question included
+	SignalBus.close_all_panels.connect(func(): if visible: _dismiss())
 
-func open(title: String, rows: Array, confirm_label: String, on_confirm: Callable) -> void:
+func open(title: String, rows: Array, confirm_label: String, on_confirm: Callable, role_: String = "green") -> void:
 	_on_confirm = on_confirm
+	role = role_
 	_clear()
 	_build(title, rows, confirm_label)
 	visible = true
 
 func _clear() -> void:
-	for c in get_children():
-		remove_child(c)
-		c.free()
+	if _layer:
+		remove_child(_layer)
+		_layer.queue_free()
+	_layer = null
+
+func _notification(what: int) -> void:
+	# Esc / Android back closes the popup before anything beneath it
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
+		_on_cancel()
 
 func _build(title: String, rows: Array, confirm_label: String) -> void:
-	# Dim overlay
+	_layer = CanvasLayer.new()
+	_layer.layer = 60
+	add_child(_layer)
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_layer.add_child(_root)
 	var dim := ColorRect.new()
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	dim.color = Color(0.07, 0.045, 0.025, 0.62)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-
-	# Center container
+	_root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	_root.add_child(center)
 
-	# Outer panel — fit inside whatever we're parented to. Full-screen parents
-	# get the wide two-column layout; the narrow BuildingInspector column gets
-	# a stacked vertical one that stays on screen.
-	var narrow := size.x < 720.0
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(1000.0, size.x - 20.0), 0)
-	center.add_child(panel)
+	_box = UIKit.card("WindowBox")
+	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(_box)
+	var vp := get_viewport_rect().size
+	var col := UIKit.vbox(12)
+	col.custom_minimum_size = Vector2(minf(720.0, vp.x - 140.0), 0)
+	_box.add_child(col)
+	var head := UIKit.centered(UIKit.label(UIKit.clean(title), "H1", null, true))
+	head.add_theme_font_override("font", get_theme_font("font", "Title"))
+	head.add_theme_font_size_override("font_size", 34)
+	col.add_child(head)
 
-	var margin := MarginContainer.new()
-	for side in ["margin_top", "margin_bottom", "margin_left", "margin_right"]:
-		margin.add_theme_constant_override(side, 20 if side.ends_with("top") or side.ends_with("bottom") else 24)
-	panel.add_child(margin)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	margin.add_child(vbox)
-
-	# Title
-	var title_lbl := Label.new()
-	title_lbl.text = title
-	title_lbl.add_theme_font_size_override("font_size", 28 if narrow else 32)
-	title_lbl.add_theme_color_override("font_color", Color(0.39, 0.35, 0.16))
-	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(title_lbl)
-	vbox.add_child(_sep())
-
-	# Content rows
+	var body := UIKit.vbox(8)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for row: Dictionary in rows:
-		match row.get("type", "row"):
-			"header":
-				var lbl := Label.new()
-				lbl.text = row.get("text", "")
-				lbl.add_theme_font_size_override("font_size", 22)
-				lbl.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
-				vbox.add_child(lbl)
-			"row":
-				vbox.add_child(_make_row(row, narrow))
-			"note":
-				var lbl := Label.new()
-				lbl.text = row.get("text", "")
-				lbl.add_theme_font_size_override("font_size", 24)
-				lbl.add_theme_color_override("font_color", Color(0.24, 0.28, 0.39))
-				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				vbox.add_child(lbl)
-			"unlock":
-				var lbl := Label.new()
-				lbl.text = "✦  " + row.get("text", "")
-				lbl.add_theme_font_size_override("font_size", 24)
-				lbl.add_theme_color_override("font_color", Color(0.09, 0.43, 0.24))
-				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				vbox.add_child(lbl)
-			"cost":
-				var lbl := Label.new()
-				lbl.text = row.get("text", "")
-				lbl.add_theme_font_size_override("font_size", 26)
-				lbl.add_theme_color_override("font_color", Color(0.41, 0.27, 0.04))
-				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				vbox.add_child(lbl)
+		var c := _make(row)
+		if c:
+			body.add_child(c)
+	# Long popups scroll inside; short ones hug their content.
+	var s := UIKit.scroll()
+	s.size_flags_vertical = Control.SIZE_FILL
+	s.add_child(UIKit.margin(body, 4, 2, 12, 4))
+	(s.get_child(0) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(s)
+	var fit := func():
+		s.custom_minimum_size.y = minf((s.get_child(0) as Control).get_combined_minimum_size().y, vp.y - 290.0)
+	fit.call()
+	(s.get_child(0) as Control).minimum_size_changed.connect(fit)
 
-	vbox.add_child(_sep())
+	var buttons := UIKit.hbox(14, BoxContainer.ALIGNMENT_CENTER)
+	var cancel := UIKit.button("Cancel", "paper", _on_cancel, "", Vector2(190, 80))
+	var ok := UIKit.button(confirm_label, role, _on_confirm_pressed, "", Vector2(300, 80))
+	buttons.add_child(cancel)
+	buttons.add_child(ok)
+	col.add_child(buttons)
 
-	# Buttons — side by side when wide, stacked full-width when narrow
-	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancel"
-	cancel_btn.pressed.connect(_on_cancel)
+	dim.modulate.a = 0.0
+	_box.modulate.a = 0.0
+	await get_tree().process_frame
+	if not is_instance_valid(_box):
+		return
+	fit.call()
+	_box.pivot_offset = _box.size / 2.0
+	_box.scale = Vector2(0.9, 0.9)
+	var tw := _box.create_tween().set_parallel(true)
+	tw.tween_property(dim, "modulate:a", 1.0, 0.14)
+	tw.tween_property(_box, "modulate:a", 1.0, 0.12)
+	tw.tween_property(_box, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-	var confirm_btn := Button.new()
-	confirm_btn.text = confirm_label
-	confirm_btn.add_theme_font_size_override("font_size", 28)
-	confirm_btn.add_theme_color_override("font_color", Color(0.03, 0.41, 0.14))
-	confirm_btn.pressed.connect(_on_confirm_pressed)
+func _make(row: Dictionary) -> Control:
+	match row.get("type", "row"):
+		"header":
+			return UIKit.section(str(row.get("text", "")))
+		"row":
+			return _make_row(row)
+		"note":
+			return UIKit.label(UIKit.clean(str(row.get("text", ""))), "Body", null, true)
+		"unlock":
+			return UIKit.note(UIKit.clean(str(row.get("text", ""))), "green", "sparkle")
+		"warn":
+			return UIKit.note(UIKit.clean(str(row.get("text", ""))), "red", "warn")
+		"cost":
+			if row.has("cost"):
+				var c := UIKit.cost_row(row["cost"], 84)
+				c.alignment = FlowContainer.ALIGNMENT_CENTER
+				return c
+			return UIKit.note(UIKit.clean(str(row.get("text", ""))), "gold", "info")
+	return null
 
-	if narrow:
-		var btn_col := VBoxContainer.new()
-		btn_col.add_theme_constant_override("separation", 10)
-		confirm_btn.custom_minimum_size = Vector2(0, 72)
-		cancel_btn.custom_minimum_size = Vector2(0, 64)
-		btn_col.add_child(confirm_btn)
-		btn_col.add_child(cancel_btn)
-		vbox.add_child(btn_col)
-	else:
-		var btn_row := HBoxContainer.new()
-		btn_row.add_theme_constant_override("separation", 12)
-		btn_row.alignment = BoxContainer.ALIGNMENT_END
-		cancel_btn.custom_minimum_size = Vector2(200, 80)
-		confirm_btn.custom_minimum_size = Vector2(320, 80)
-		btn_row.add_child(cancel_btn)
-		btn_row.add_child(confirm_btn)
-		vbox.add_child(btn_row)
+func _make_row(row: Dictionary) -> Control:
+	var h := UIKit.hbox(12)
+	var l := UIKit.label(str(row.get("label", "")), "Strong")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	h.add_child(UIKit.label(str(row.get("old", "")), "NumSmall", UIKit.MUTED))
+	h.add_child(UIKit.glyph_rect("arrow", 20, Color("a87b3c")))
+	var hi := int(row.get("highlight", 0))
+	var v := UIKit.label(str(row.get("new", "")), "Num", UIKit.GREEN if hi > 0 else (UIKit.RED if hi < 0 else UIKit.INK))
+	h.add_child(v)
+	return h
 
-func _make_row(row: Dictionary, narrow: bool = false) -> Container:
-	# Narrow: label on its own line, "old → new" underneath
-	if narrow:
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 0)
-
-		var label_top := Label.new()
-		label_top.text = row.get("label", "")
-		label_top.add_theme_font_size_override("font_size", 24)
-		label_top.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(label_top)
-
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 10)
-		line.add_child(_value_label(row.get("old", ""), Color(0.4, 0.29, 0.18), 24))
-		var arr := Label.new()
-		arr.text = "→"
-		arr.add_theme_color_override("font_color", Color(0.45, 0.45, 0.45))
-		line.add_child(arr)
-		line.add_child(_value_label(row.get("new", ""), _highlight_color(row), 24))
-		col.add_child(line)
-		return col
-
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-
-	var label_lbl := Label.new()
-	label_lbl.text = row.get("label", "")
-	label_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label_lbl.add_theme_font_size_override("font_size", 26)
-	hbox.add_child(label_lbl)
-
-	var old_lbl := _value_label(row.get("old", ""), Color(0.4, 0.29, 0.18), 26)
-	old_lbl.custom_minimum_size = Vector2(220, 0)
-	old_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hbox.add_child(old_lbl)
-
-	var arrow := Label.new()
-	arrow.text = "→"
-	arrow.add_theme_color_override("font_color", Color(0.45, 0.45, 0.45))
-	hbox.add_child(arrow)
-
-	var new_lbl := _value_label(row.get("new", ""), _highlight_color(row), 26)
-	new_lbl.custom_minimum_size = Vector2(220, 0)
-	hbox.add_child(new_lbl)
-
-	return hbox
-
-func _value_label(text: String, color: Color, font_size: int) -> Label:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", font_size)
-	lbl.add_theme_color_override("font_color", color)
-	return lbl
-
-func _highlight_color(row: Dictionary) -> Color:
-	match int(row.get("highlight", 0)):
-		1:  return Color(0.05, 0.43, 0.14)
-		-1: return Color(0.42, 0.09, 0.09)
-		_:  return Color(0.43, 0.4, 0.19)
-
-func _sep() -> HSeparator:
-	var s := HSeparator.new()
-	s.custom_minimum_size = Vector2(0, 8)
-	return s
+func _unhandled_key_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_cancel()
 
 func _on_confirm_pressed() -> void:
-	visible = false
+	_dismiss()
 	if _on_confirm.is_valid():
 		_on_confirm.call()
 
 func _on_cancel() -> void:
+	_dismiss()
+
+func _dismiss() -> void:
 	visible = false
+	if _layer == null:
+		return
+	var layer := _layer
+	var root := _root
+	_layer = null
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := root.create_tween()
+	tw.tween_property(root, "modulate:a", 0.0, 0.10)
+	tw.tween_callback(layer.queue_free)

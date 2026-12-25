@@ -1,92 +1,84 @@
-extends Control
+extends KitPanel
 
 # GDD core loop, stage 1 — "Return & collect". When the player comes back after
 # time away, this shows what the city earned: the gold counts up, each resource
-# is listed with its icon, and Collect closes it with a flourish on the HUD.
-# The gold is already banked by GameManager before this opens; the panel is the
-# ceremony, so closing the game on it never loses anything.
+# is listed with its icon, and Collect sends the coins to the purse. The gold is
+# already banked by GameManager before this opens; the panel is the ceremony, so
+# closing the game on it never loses anything.
 
-@onready var away_label: Label = $Panel/Margin/VBox/AwayLabel
-@onready var gold_label: Label = $Panel/Margin/VBox/GoldLabel
-@onready var resource_list: VBoxContainer = $Panel/Margin/VBox/ResourceList
-@onready var cap_label: Label = $Panel/Margin/VBox/CapLabel
-@onready var collect_button: Button = $Panel/Margin/VBox/CollectButton
-
-const COUNT_UP_SECONDS: float = 1.2
-var _gold_target: float = 0.0
-var _gold_shown: float = 0.0
+const COUNT_UP_SECONDS := 1.2
+var _gold_target := 0.0
+var _gold: Label
+var _count: Tween
 
 func _ready() -> void:
-	visible = false
+	make_window("Welcome Back", Vector2(860, 700), "green")
+	add_dimmer(false)
+	# Closing in any way counts as collecting, so the panel can't strand the
+	# player behind a modal they have to find the button for.
+	win.closed.disconnect(close_panel)
+	win.closed.connect(_collect)
+	SignalBus.close_all_panels.disconnect(close_panel)
+	SignalBus.close_all_panels.connect(func(): if is_open(): _collect())
 	SignalBus.show_welcome_back.connect(show_summary)
-	collect_button.pressed.connect(_collect)
-	# ESC's "close everything" counts as collecting, so the panel can't strand
-	# the player behind a modal they have to find the button for.
-	SignalBus.close_all_panels.connect(func(): if visible: _collect())
 
 func show_summary(summary: Dictionary) -> void:
 	var away := float(summary.get("seconds_away", 0.0))
 	var counted := float(summary.get("seconds_counted", away))
-	away_label.text = "You were away for %s." % _duration(away)
-
-	# Tell the player when the idle cap cut their time short — and how to raise it.
-	if away > counted + 60.0:
-		cap_label.text = "Your city can only work unattended for %s. Upgrade the Town Hall to extend it (up to 24h)." % _duration(counted)
-		cap_label.visible = true
-	else:
-		cap_label.visible = false
-
-	for child in resource_list.get_children():
-		resource_list.remove_child(child)
-		child.queue_free()
+	var list := win.list(12)
+	UIKit.clear(list)
+	UIKit.clear(win.footer)
+	list.add_child(UIKit.centered(UIKit.label("Your town kept busy for the %s you were away." % _duration(away), "Body", null, true)))
+	var purse := UIKit.hbox(18, BoxContainer.ALIGNMENT_CENTER)
+	purse.add_child(UIKit.icon_rect("gold", 92))
+	_gold = UIKit.label("+0", "NumBig", UIKit.GOLD)
+	_gold.add_theme_font_size_override("font_size", 72)
+	purse.add_child(_gold)
+	list.add_child(purse)
 	var resources: Dictionary = summary.get("resources", {})
-	for res_id in resources:
-		resource_list.add_child(_resource_row(res_id, float(resources[res_id])))
-
+	if not resources.is_empty():
+		list.add_child(UIKit.section("Brought to the stores"))
+		var f := UIKit.flow(12, 8)
+		f.alignment = FlowContainer.ALIGNMENT_CENTER
+		for r in resources:
+			var col := UIKit.vbox(0)
+			col.custom_minimum_size = Vector2(112, 0)
+			var slot := UIKit.item_slot(r, float(resources[r]), 92)
+			slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			col.add_child(slot)
+			col.add_child(UIKit.centered(UIKit.label(ResourceManager.get_item_label(r), "Small")))
+			f.add_child(col)
+		list.add_child(f)
+	# Say so when the idle cap cut their time short — and how to raise it.
+	if away > counted + 60.0:
+		list.add_child(UIKit.note("The town can only run itself for %s. Upgrade the Town Hall to stretch that, up to 24 hours." % _duration(counted), "blue"))
+	win.footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	win.footer.add_child(UIKit.button("Collect", "green", _collect, "", Vector2(360, 92)))
 	_gold_target = float(summary.get("gold", 0.0))
-	_gold_shown = 0.0
-	gold_label.text = "+0 gold"
-	visible = true
-	var tw := create_tween()
-	tw.tween_method(_set_gold_shown, 0.0, _gold_target, COUNT_UP_SECONDS) \
-		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	open_panel()
+	if _count:
+		_count.kill()
+	_count = UIKit.count_up(_gold, 0.0, _gold_target, COUNT_UP_SECONDS, "+%s")
 
-func _set_gold_shown(v: float) -> void:
-	_gold_shown = v
-	gold_label.text = "+%.0f gold" % v
-
-func _resource_row(res_id: String, amount: float) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(40, 40)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var path := ResourceManager.get_item_icon_path(res_id)
-	if path != "" and ResourceLoader.exists(path):
-		icon.texture = load(path)
-	row.add_child(icon)
-	var lbl := Label.new()
-	lbl.text = "+%d  %s" % [int(amount), ResourceManager.get_item_label(res_id)]
-	lbl.add_theme_font_size_override("font_size", 26)
-	row.add_child(lbl)
-	return row
+func _refresh() -> void:
+	pass
 
 func _collect() -> void:
-	# Finish the count if the player was quicker than the animation.
-	_set_gold_shown(_gold_target)
-	visible = false
+	if not is_open():
+		return
+	if _count:
+		_count.kill()
+	_gold.text = "+" + UIKit.num(_gold_target)
+	close_panel()
 	if _gold_target >= 1.0:
-		# Reuse the HUD's payday pop so collecting lands on the gold counter.
-		EconomyManager.emit_signal("day_settled", 0.0, 0.0, _gold_target)
+		# Reuse the HUD's payday flourish so collecting lands on the purse.
+		EconomyManager.day_settled.emit(0.0, 0.0, _gold_target)
 
 func _duration(seconds: float) -> String:
 	var mins := int(seconds / 60.0)
 	if mins < 60:
-		return "%d min" % maxi(mins, 1)
+		return UIKit.plural(maxi(mins, 1), "minute")
 	var hours := mins / 60
-	var rem := mins % 60
 	if hours < 24:
-		return "%dh %02dm" % [hours, rem] if rem > 0 else "%dh" % hours
-	return "%dd %dh" % [hours / 24, hours % 24]
+		return UIKit.plural(hours, "hour") + ((" %d min" % (mins % 60)) if mins % 60 > 0 else "")
+	return UIKit.plural(hours / 24, "day") + ((" " + UIKit.plural(hours % 24, "hour")) if hours % 24 > 0 else "")

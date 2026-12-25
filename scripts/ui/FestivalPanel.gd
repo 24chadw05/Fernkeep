@@ -1,89 +1,44 @@
-extends Control
+extends KitPanel
 
-# The seasonal festival card. Shows the current season's festival, its cost,
-# rewards and buff, and lets the player host it once per season.
-
-@onready var title_label: Label = $Panel/Title
-@onready var close_button: Button = $Panel/CloseButton
-@onready var vbox: VBoxContainer = $Panel/Scroll/VBox
-@onready var host_button: Button = $Panel/HostButton
+# The season's festival: what it needs, what it brings, and a big button.
 
 func _ready() -> void:
-	visible = false
+	make_window("Festival", Vector2(980, 820), "violet", "festival")
 	SignalBus.open_festival_panel.connect(toggle)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
-	host_button.pressed.connect(_on_host)
-	FestivalManager.festival_state_changed.connect(func():
-		if visible:
-			_refresh()
-	)
-
-func toggle() -> void:
-	visible = not visible
-	if visible:
-		_refresh()
-		move_to_front()
+	FestivalManager.festival_state_changed.connect(refresh_if_open)
 
 func _refresh() -> void:
-	for child in vbox.get_children():
-		child.queue_free()
-
+	var list := win.list(12)
+	UIKit.clear(list)
+	UIKit.clear(win.footer)
+	win.footer.visible = false
 	var f: Dictionary = FestivalManager.current_festival()
 	if f.is_empty():
-		title_label.text = "Festival"
-		_label("There is no festival this season.", 28, Color(0.42, 0.33, 0.22))
-		host_button.disabled = true
+		win.set_title("Festival")
+		list.add_child(UIKit.empty_state("festival", "No festival this season", "The next season will bring one."))
 		return
-
-	title_label.text = "%s  —  %s" % [TimeManager.get_season_name(), f.get("name", "Festival")]
-
-	_label(f.get("blurb", ""), 26, Color(0.35, 0.28, 0.16))
-
-	# Cost
-	_section("COST")
-	var cost: Dictionary = f.get("cost", {})
-	if cost.is_empty():
-		_label("Free", 26, Color(0.2, 0.42, 0.12))
-	else:
-		for r in cost:
-			var have := ResourceManager.get_amount(r)
-			var need := float(cost[r])
-			var ok := have >= need
-			_label("• %d %s   (have %.0f)" % [int(need), ResourceManager.get_item_label(r), have],
-				26, Color(0.2, 0.42, 0.12) if ok else Color(0.6, 0.16, 0.1))
-
-	# Rewards
-	_section("REWARDS")
-	_label("• +%.0f gold" % float(f.get("reward_gold", 0.0)), 26, Color(0.41, 0.35, 0.13))
-	_label("• +%.0f reputation" % float(f.get("reward_reputation", 0.0)), 26, Color(0.25, 0.28, 0.55))
-	_label("• %s  (for %d days)" % [f.get("buff_desc", "a festive buff"), int(FestivalManager.BUFF_DAYS)],
-		26, Color(0.2, 0.42, 0.12))
-
-	# Host button state
+	win.set_title(str(f.get("name", "Festival")))
+	var head := UIKit.hbox(18)
+	head.add_child(UIKit.rect(UIKit.season_icon(TimeManager.current_season_index), 96))
+	head.add_child(UIKit.label(UIKit.clean(str(f.get("blurb", ""))), "Body", null, true))
+	list.add_child(head)
+	list.add_child(UIKit.section("You'll need"))
+	list.add_child(UIKit.cost_row(f.get("cost", {}), 96))
+	list.add_child(UIKit.section("It will bring"))
+	var tiles := UIKit.hbox(12)
+	tiles.add_child(UIKit.stat("gold", "+" + UIKit.num(float(f.get("reward_gold", 0.0))), "Gold", UIKit.GOLD))
+	tiles.add_child(UIKit.stat("reputation", "+" + UIKit.num(float(f.get("reward_reputation", 0.0))), "Reputation", UIKit.VIOLET))
+	tiles.add_child(UIKit.stat("clock", UIKit.plural(int(FestivalManager.BUFF_DAYS), "day"), "Of celebration"))
+	list.add_child(tiles)
+	list.add_child(UIKit.note("%s: %s" % [f.get("buff_name", "Festive cheer"), f.get("buff_desc", "")], "violet", "sparkle"))
 	var blocker := FestivalManager.host_blocker()
-	if blocker == "":
-		host_button.disabled = false
-		host_button.text = "Host %s" % f.get("name", "the Festival")
-	else:
-		host_button.disabled = true
-		host_button.text = blocker
+	var b := UIKit.button("Host the festival" if blocker == "" else blocker, "violet" if blocker == "" else "paper", _on_host, "", Vector2(0, 88))
+	b.disabled = blocker != ""
+	win.footer.add_child(UIKit.expand(b))
 
 func _on_host() -> void:
+	var at := win.footer.get_global_rect().get_center()
 	if FestivalManager.host_festival():
+		AudioManager.play("level_up")
+		UIKit.fly(self, at, Vector2(120, 40), "gold", 10)
 		_refresh()
-
-# ── Builders ──────────────────────────────────────────────────────────────────
-
-func _section(text: String) -> void:
-	vbox.add_child(HSeparator.new())
-	_label(text, 26, Color(0.45, 0.38, 0.2))
-
-func _label(text: String, size: int, color: Color) -> Label:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", size)
-	lbl.add_theme_color_override("font_color", color)
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(lbl)
-	return lbl

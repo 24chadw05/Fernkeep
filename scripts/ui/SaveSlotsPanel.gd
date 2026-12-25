@@ -1,103 +1,112 @@
-extends Control
+extends KitPanel
+
+# Your towns: three slots, each with its own settlement.
+
+signal slot_chosen(slot: int)
+
+# When set, choosing a slot only emits slot_chosen (the title screen decides
+# what happens next) instead of switching towns here.
+var choose_only := false
+# "load": play what's there. "new": pick where a new town goes.
+var mode := "load"
+var _popup: ConfirmPopup
 
 func _ready() -> void:
-	visible = false
-	$Center/Panel/Margin/VBox/Header/CloseButton.pressed.connect(close)
-	_build_slots()
+	make_window("Your Towns", Vector2(1040, 760), "green", "town")
+	SignalBus.close_all_panels.disconnect(close_panel)
+	add_dimmer()
+	_popup = ConfirmPopup.new()
+	add_child(_popup)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if is_open() and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		close()
 		get_viewport().set_input_as_handled()
 
-func open() -> void:
-	_build_slots()
-	visible = true
+func open(mode_: String = "load") -> void:
+	mode = mode_
+	win.set_title("Found a New Town" if mode == "new" else "Your Towns")
+	move_to_front()
+	open_panel()
 
 func close() -> void:
-	visible = false
+	close_panel()
 
-func _build_slots() -> void:
-	var container = $Center/Panel/Margin/VBox/Slots
-	for child in container.get_children():
-		child.queue_free()
-
+func _refresh() -> void:
+	var list := win.list(12)
+	UIKit.clear(list)
 	for i in range(1, SaveManager.SLOT_COUNT + 1):
-		var info = SaveManager.get_slot_info(i)
-		var row = _make_slot_row(i, info)
-		container.add_child(row)
+		list.add_child(_slot_row(i, SaveManager.get_slot_info(i)))
 
-func _make_slot_row(slot: int, info: Dictionary) -> Control:
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0, 160)
-
-	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 8)
-	panel.add_child(margin)
-
-	var hbox = HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	margin.add_child(hbox)
-
-	# Name / info column
-	var info_col = VBoxContainer.new()
-	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(info_col)
-
-	var name_edit = LineEdit.new()
-	name_edit.placeholder_text = "Slot %d" % slot
-	name_edit.text = info.get("name", "Slot %d" % slot) if info["exists"] else ""
-	name_edit.custom_minimum_size = Vector2(0, 60)
-	name_edit.text_changed.connect(func(t): SaveManager.set_slot_name(slot, t))
-	info_col.add_child(name_edit)
-
-	var ts_label = Label.new()
-	ts_label.add_theme_font_size_override("font_size", 22)
+func _slot_row(slot: int, info: Dictionary) -> Control:
+	var current := slot == SaveManager.active_slot and not choose_only
+	var card := UIKit.card("CardOn" if current else "")
+	var row := UIKit.hbox(18)
+	card.add_child(row)
+	var pic := UIKit.thumb_box(UIKit.building_thumb("town_hall") if info["exists"] else UIKit.glyph("plus"), Vector2(140, 124))
+	if not info["exists"]:
+		(pic.get_child(0) as Control).modulate = Color(UIKit.MUTED, 0.5)
+	row.add_child(pic)
+	var col := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
 	if info["exists"]:
-		ts_label.text = info.get("timestamp", "")
-		ts_label.add_theme_color_override("font_color", Color(0.37, 0.27, 0.17))
+		var name_edit := LineEdit.new()
+		name_edit.text = str(info.get("name", "Town %d" % slot))
+		name_edit.placeholder_text = "Name this town"
+		name_edit.max_length = 24
+		name_edit.custom_minimum_size = Vector2(0, 62)
+		name_edit.text_submitted.connect(func(_t): name_edit.release_focus())
+		name_edit.focus_exited.connect(func():
+			if name_edit.text.strip_edges() != "":
+				SaveManager.set_slot_name(slot, name_edit.text.strip_edges()))
+		col.add_child(name_edit)
+		var chips := UIKit.flow(8, 6)
+		if current:
+			chips.add_child(UIKit.chip("check", "Playing now", "green"))
+		if str(info.get("timestamp", "")) != "":
+			chips.add_child(UIKit.chip("clock", "Saved %s" % info["timestamp"]))
+		col.add_child(chips)
 	else:
-		ts_label.text = "Empty"
-		ts_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
-	info_col.add_child(ts_label)
+		col.add_child(UIKit.label("Empty plot", "H2"))
+		col.add_child(UIKit.label("Room for another town.", "Small"))
+	var acts := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
+	row.add_child(acts)
+	if not info["exists"]:
+		acts.add_child(UIKit.button("Found a town", "green", _launch.bind(slot), "", Vector2(210, 76)))
+	elif mode == "new":
+		acts.add_child(UIKit.button("Replace", "crimson", _ask_replace.bind(slot, info), "", Vector2(210, 76)))
+	else:
+		if not current:
+			acts.add_child(UIKit.button("Play", "green", _launch.bind(slot), "", Vector2(210, 76)))
+		acts.add_child(UIKit.button("Delete", "paper", _ask_delete.bind(slot, info), "", Vector2(210, 62)))
+	return card
 
-	# Buttons
-	var btn_col = VBoxContainer.new()
-	btn_col.add_theme_constant_override("separation", 4)
-	hbox.add_child(btn_col)
-
-	var launch_btn = Button.new()
-	launch_btn.text = "Launch"
-	launch_btn.custom_minimum_size = Vector2(160, 0)
-	launch_btn.pressed.connect(func(): _launch(slot, name_edit.text))
-	btn_col.add_child(launch_btn)
-
-	var del_btn = Button.new()
-	del_btn.text = "Delete"
-	del_btn.custom_minimum_size = Vector2(160, 0)
-	del_btn.disabled = not info["exists"]
-	del_btn.pressed.connect(func(): _delete(slot))
-	btn_col.add_child(del_btn)
-
-	return panel
-
-func _launch(slot: int, name_text: String) -> void:
+func _launch(slot: int) -> void:
+	if choose_only:
+		slot_chosen.emit(slot)
+		return
 	# Bank the city that's running now before leaving it. Switching slots reloads
 	# the scene, and anything since the last autosave (up to 5 minutes) was lost.
 	SaveManager.save()
-
-	if SaveManager.has_save(slot) and name_text.strip_edges() != "":
-		SaveManager.set_slot_name(slot, name_text.strip_edges())
-
 	SaveManager.active_slot = slot
 	SaveManager.settings["last_slot"] = slot
 	SaveManager.save_settings()
 	SaveManager.pending_new_game = not SaveManager.has_save(slot)
-	get_tree().reload_current_scene()
+	var tree := get_tree()
+	UIKit.fade_through(func(): tree.reload_current_scene(), 0.3, "To the road…")
+
+func _ask_replace(slot: int, info: Dictionary) -> void:
+	_popup.open("Replace %s?" % info.get("name", "this town"), [
+		{"type": "warn", "text": "The town already here will be gone for good."}],
+		"Replace it", func(): slot_chosen.emit(slot), "crimson")
+
+func _ask_delete(slot: int, info: Dictionary) -> void:
+	_popup.open("Delete %s?" % info.get("name", "this town"), [
+		{"type": "warn", "text": "Its streets, its people and all its gold will be gone for good."}],
+		"Delete it", func(): _delete(slot), "crimson")
 
 func _delete(slot: int) -> void:
 	SaveManager.delete_slot(slot)
-	_build_slots()
+	_refresh()
+	settle()
