@@ -1,331 +1,192 @@
-extends Control
+extends KitPanel
 
-# Trade Port UI — 5 rotating barter offers. Click a card to open the trade
-# section: slider picks how many to receive, the offer side picks which
-# resource pays for it at the rolled discount. Sold-out offers show SOLD.
-
-const INK_GREEN := Color(0.15, 0.45, 0.12)
-const INK_RED := Color(0.62, 0.15, 0.1)
-const INK_SEPIA := Color(0.42, 0.33, 0.22)
-const INK := Color(0.227, 0.157, 0.094)
+# The Trade Port: five barter offers off the ships. Pick one, choose how many
+# and what to pay with; it's all goods for goods, at a discount.
 
 var current_building: PlacedBuilding = null
-var _selected: int = -1
-var _qty: int = 1
-var _pay_id: String = ""
+var _selected := -1
+var _qty := 1
+var _pay_id := ""
 
-var _receive_label: Label = null
-var _pay_label: Label = null
-var _have_label: Label = null
-var _status_label: Label = null
-var _qty_slider: HSlider = null
-var _pay_picker: OptionButton = null
-
-@onready var subtitle_label: Label = $Panel/SubTitle
-@onready var close_button: Button = $Panel/CloseButton
-@onready var offers_row: HBoxContainer = $Panel/Body/Content/OffersRow
-@onready var trade_box: VBoxContainer = $Panel/Body/Content/TradeBox
+var _clock: Label
+var _offers: HBoxContainer
+var _trade: PanelContainer
+var _get_slot: Control
+var _pay_slot: Control
+var _pay_name: Label
+var _pay_have: Label
+var _btn: Button
 
 func _ready() -> void:
-	visible = false
+	make_window("Trade Port", Vector2(1340, 920), "blue", "port")
 	SignalBus.open_trade_port_panel.connect(show_panel)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
 	TradePortManager.offers_rerolled.connect(func():
-		if visible:
-			_selected = -1
-			_rebuild()
-	)
+		_selected = -1
+		refresh_if_open())
+	var bar := UIKit.hbox(10)
+	win.header.add_child(bar)
+	bar.add_child(UIKit.chip("scales", "Goods for goods, no gold needed", "plain"))
+	var c := UIKit.chip("clock", "", "blue")
+	_clock = c.get_meta("label")
+	bar.add_child(c)
+	bar.add_child(UIKit.spacer())
+	var manage := UIKit.button("Staff and upgrades", "paper", func(): if current_building: SignalBus.open_building_inspector.emit(current_building), "job", Vector2(0, 66))
+	bar.add_child(manage)
+	var list := win.list(12)
+	_offers = UIKit.hbox(10)
+	list.add_child(_offers)
+	_trade = UIKit.card("Well")
+	_trade.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.add_child(_trade)
 
 func _process(_delta: float) -> void:
 	if visible:
-		var t = maxi(0, int(TradePortManager.time_left))
-		subtitle_label.text = "Barter goods for goods — offers re-roll in %d:%02d" % [int(t / 60.0), t % 60]
+		_clock.text = "New ships in %s" % UIKit.clock(TradePortManager.time_left)
 
 func show_panel(building: PlacedBuilding) -> void:
 	current_building = building
 	_selected = -1
-	_rebuild()
-	visible = true
-
-# ── Offer cards ───────────────────────────────────────────────────────────────
-
-func _rebuild() -> void:
-	for child in offers_row.get_children():
-		child.queue_free()
-	for child in trade_box.get_children():
-		child.queue_free()
-
-	for i in range(TradePortManager.offers.size()):
-		offers_row.add_child(_make_card(i))
-
-	if _selected >= 0 and _selected < TradePortManager.offers.size():
-		if int(TradePortManager.offers[_selected].stock) > 0:
-			_build_trade_box()
-	else:
-		var hint := Label.new()
-		hint.text = "Click an offer above to start a trade."
-		hint.add_theme_font_size_override("font_size", 24)
-		hint.add_theme_color_override("font_color", INK_SEPIA)
-		trade_box.add_child(hint)
-
-func _make_card(i: int) -> Button:
-	var o: Dictionary = TradePortManager.offers[i]
-	var rid: String = str(o.resource_id)
-	var sold = int(o.stock) <= 0
-
-	var card := Button.new()
-	card.custom_minimum_size = Vector2(215, 330)
-	card.disabled = sold
-	if not sold:
-		card.pressed.connect(func(): _select_offer(i))
-	if i == _selected:
-		card.modulate = Color(1.12, 1.06, 0.9)
-
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 8.0
-	box.offset_top = 12.0
-	box.offset_right = -8.0
-	box.offset_bottom = -12.0
-	box.add_theme_constant_override("separation", 6)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(box)
-
-	# Icon with a SOLD stamp over it when the stock is bought out
-	var icon_holder := Control.new()
-	icon_holder.custom_minimum_size = Vector2(0, 110)
-	icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon := TextureRect.new()
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var icon_path = ResourceManager.get_item_icon_path(rid)
-	if icon_path != "":
-		icon.texture = load(icon_path)
-	if sold:
-		icon.modulate = Color(1, 1, 1, 0.35)
-	icon_holder.add_child(icon)
-	if sold:
-		var sold_lbl := Label.new()
-		sold_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		sold_lbl.text = "SOLD"
-		sold_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sold_lbl.add_theme_font_size_override("font_size", 42)
-		sold_lbl.add_theme_color_override("font_color", INK_RED)
-		icon_holder.add_child(sold_lbl)
-	box.add_child(icon_holder)
-
-	var name_lbl := Label.new()
-	name_lbl.text = ResourceManager.get_item_label(rid)
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 26)
-	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(name_lbl)
-
-	if not sold:
-		var stock_lbl := Label.new()
-		stock_lbl.text = "Stock: %d" % int(o.stock)
-		stock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stock_lbl.add_theme_font_size_override("font_size", 24)
-		box.add_child(stock_lbl)
-
-		var deal_lbl := Label.new()
-		deal_lbl.text = "%d%% off" % int(round(float(o.discount) * 100.0))
-		deal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		deal_lbl.add_theme_font_size_override("font_size", 24)
-		deal_lbl.add_theme_color_override("font_color", INK_GREEN)
-		box.add_child(deal_lbl)
-
-		var val_lbl := Label.new()
-		val_lbl.text = "worth %.0fg each" % TradePortManager.unit_value(rid)
-		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		val_lbl.add_theme_font_size_override("font_size", 20)
-		val_lbl.add_theme_color_override("font_color", INK_SEPIA)
-		box.add_child(val_lbl)
-
-	return card
-
-func _select_offer(i: int) -> void:
-	_selected = i
+	for i in TradePortManager.offers.size():
+		if int(TradePortManager.offers[i].stock) > 0:
+			_selected = i
+			break
 	_qty = 1
 	_pay_id = ""
-	_rebuild()
+	open_panel()
 
-# ── Trade section ─────────────────────────────────────────────────────────────
-
-func _build_trade_box() -> void:
-	var o: Dictionary = TradePortManager.offers[_selected]
-	var rid: String = str(o.resource_id)
-	var stock = int(o.stock)
-	_qty = clampi(_qty, 1, stock)
-
-	var header := Label.new()
-	header.text = "TRADING FOR %s  —  %d%% OFF" % [
-		ResourceManager.get_item_label(rid).to_upper(), int(round(float(o.discount) * 100.0))
-	]
-	header.add_theme_font_size_override("font_size", 22)
-	header.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
-	trade_box.add_child(header)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 40)
-	trade_box.add_child(row)
-
-	# LEFT — how many you receive
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 6)
-	row.add_child(left)
-
-	var receive_head := Label.new()
-	receive_head.text = "RECEIVE"
-	receive_head.add_theme_font_size_override("font_size", 20)
-	receive_head.add_theme_color_override("font_color", INK_SEPIA)
-	left.add_child(receive_head)
-
-	var receive_row := HBoxContainer.new()
-	receive_row.add_theme_constant_override("separation", 12)
-	var ricon := TextureRect.new()
-	ricon.custom_minimum_size = Vector2(56, 56)
-	ricon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ricon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var ripath = ResourceManager.get_item_icon_path(rid)
-	if ripath != "":
-		ricon.texture = load(ripath)
-	receive_row.add_child(ricon)
-	_receive_label = Label.new()
-	_receive_label.add_theme_font_size_override("font_size", 26)
-	receive_row.add_child(_receive_label)
-	left.add_child(receive_row)
-
-	_qty_slider = HSlider.new()
-	_qty_slider.min_value = 1
-	_qty_slider.max_value = stock
-	_qty_slider.step = 1
-	_qty_slider.value = _qty
-	_qty_slider.custom_minimum_size = Vector2(0, 44)
-	_qty_slider.value_changed.connect(func(v):
-		_qty = int(v)
-		_update_trade_labels()
-	)
-	left.add_child(_qty_slider)
-
-	# RIGHT — what you offer in exchange
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 6)
-	row.add_child(right)
-
-	var offer_head := Label.new()
-	offer_head.text = "YOUR OFFER  (pay %d%% of value)" % int(round((1.0 - float(o.discount)) * 100.0))
-	offer_head.add_theme_font_size_override("font_size", 20)
-	offer_head.add_theme_color_override("font_color", INK_SEPIA)
-	right.add_child(offer_head)
-
-	_pay_picker = OptionButton.new()
-	_pay_picker.custom_minimum_size = Vector2(0, 56)
-	var first_id := ""
-	for pid in MarketManager.goods.keys():
-		if pid == rid:
-			continue
-		var owned = int(ResourceManager.get_amount(pid))
-		if owned <= 0:
-			continue
-		var label = "%s  (have %d)" % [ResourceManager.get_item_label(pid), owned]
-		var pipath = ResourceManager.get_item_icon_path(pid)
-		if pipath != "":
-			_pay_picker.add_icon_item(load(pipath), label)
-		else:
-			_pay_picker.add_item(label)
-		_pay_picker.set_item_metadata(_pay_picker.item_count - 1, pid)
-		if first_id == "":
-			first_id = pid
-	if _pay_id == "" or not _picker_has(_pay_id):
-		_pay_id = first_id
-	_pay_picker.item_selected.connect(func(idx):
-		_pay_id = str(_pay_picker.get_item_metadata(idx))
-		_update_trade_labels()
-	)
-	right.add_child(_pay_picker)
-
-	_pay_label = Label.new()
-	_pay_label.add_theme_font_size_override("font_size", 26)
-	right.add_child(_pay_label)
-
-	_have_label = Label.new()
-	_have_label.add_theme_font_size_override("font_size", 22)
-	_have_label.add_theme_color_override("font_color", INK_SEPIA)
-	right.add_child(_have_label)
-
-	# Trade button + status
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 20)
-	trade_box.add_child(bottom)
-
-	var trade_btn := Button.new()
-	trade_btn.text = "Trade"
-	trade_btn.custom_minimum_size = Vector2(260, 68)
-	trade_btn.add_theme_color_override("font_color", INK_GREEN)
-	trade_btn.pressed.connect(_on_trade_pressed)
-	bottom.add_child(trade_btn)
-
-	_status_label = Label.new()
-	_status_label.add_theme_font_size_override("font_size", 24)
-	_status_label.add_theme_color_override("font_color", INK_RED)
-	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bottom.add_child(_status_label)
-
-	if _pay_id == "":
-		trade_btn.disabled = true
-		_status_label.text = "You have nothing the port will take — gather some resources first."
+func _refresh() -> void:
+	UIKit.clear(_offers)
+	for i in TradePortManager.offers.size():
+		_offers.add_child(_card(i))
+	for c in _trade.get_children():
+		_trade.remove_child(c)
+		c.queue_free()
+	if _selected >= 0 and _selected < TradePortManager.offers.size() and int(TradePortManager.offers[_selected].stock) > 0:
+		_build_trade()
 	else:
-		# Reflect the current picker selection
-		for idx in range(_pay_picker.item_count):
-			if str(_pay_picker.get_item_metadata(idx)) == _pay_id:
-				_pay_picker.select(idx)
-				break
+		_trade.add_child(UIKit.empty_state("port", "Pick a cargo above", "Choose something off the ships, then decide what to give for it."))
 
-	_update_trade_labels()
+func _card(i: int) -> Button:
+	var o: Dictionary = TradePortManager.offers[i]
+	var rid := str(o.resource_id)
+	var sold := int(o.stock) <= 0
+	var b := KitButton.new()
+	b.theme_type_variation = "RowOn" if i == _selected else "Row"
+	b.custom_minimum_size = Vector2(190, 176 if UIManager.is_compact() else 252)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = sold
+	b.pressed.connect(func(): _selected = i; _qty = 1; _pay_id = ""; _refresh(); settle())
+	var col := UIKit.vbox(5, BoxContainer.ALIGNMENT_CENTER)
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 8; col.offset_right = -8; col.offset_top = 6; col.offset_bottom = -10
+	b.add_child(col)
+	var slot := UIKit.item_slot(rid, -1.0 if sold else float(o.stock), 78 if UIManager.is_compact() else 104)
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if sold:
+		slot.modulate = Color(1, 1, 1, 0.45)
+	col.add_child(slot)
+	col.add_child(UIKit.ellipsis(UIKit.centered(UIKit.label(ResourceManager.get_item_label(rid), "Strong"))))
+	var chip := UIKit.chip("", "Sold out", "red") if sold else UIKit.chip("", "%d%% off" % roundi(float(o.discount) * 100.0), "green")
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(chip)
+	if not sold and not UIManager.is_compact():
+		col.add_child(UIKit.centered(UIKit.label("worth %s each" % UIKit.amount(TradePortManager.unit_value(rid)), "Small")))
+	return b
 
-func _picker_has(pid: String) -> bool:
-	for idx in range(_pay_picker.item_count):
-		if str(_pay_picker.get_item_metadata(idx)) == pid:
-			return true
-	return false
-
-func _update_trade_labels() -> void:
-	if _selected < 0 or _receive_label == null:
-		return
+func _build_trade() -> void:
 	var o: Dictionary = TradePortManager.offers[_selected]
-	var rid: String = str(o.resource_id)
-	_receive_label.text = "%d × %s   (worth %.0fg)" % [
-		_qty, ResourceManager.get_item_label(rid), TradePortManager.get_offer_value(_selected, _qty)
-	]
-	if _pay_id == "":
-		_pay_label.text = "—"
-		_have_label.text = ""
-		return
-	var pay_qty = TradePortManager.get_pay_qty(_selected, _qty, _pay_id)
-	var have = int(ResourceManager.get_amount(_pay_id))
-	_pay_label.text = "Pay %d × %s   (%.0fg value)" % [
-		pay_qty, ResourceManager.get_item_label(_pay_id), TradePortManager.get_pay_value(_selected, _qty)
-	]
-	_pay_label.add_theme_color_override("font_color", INK if have >= pay_qty else INK_RED)
-	_have_label.text = "You have %d %s" % [have, ResourceManager.get_item_label(_pay_id)]
-	if _status_label:
-		_status_label.text = ""
+	var rid := str(o.resource_id)
+	var stock := int(o.stock)
+	_qty = clampi(_qty, 1, stock)
+	var goods: Array = []
+	for pid in MarketManager.goods.keys():
+		if pid != rid and int(ResourceManager.get_amount(pid)) > 0:
+			goods.append(pid)
+	goods.sort_custom(func(x, y): return ResourceManager.get_amount(x) > ResourceManager.get_amount(y))
+	if not (_pay_id in goods):
+		_pay_id = goods[0] if not goods.is_empty() else ""
 
-func _on_trade_pressed() -> void:
+	var row := UIKit.hbox(22)
+	_trade.add_child(row)
+	# what you pay with
+	var left := UIKit.vbox(8)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(left)
+	left.add_child(UIKit.section("Pay with"))
+	if goods.is_empty():
+		left.add_child(UIKit.note("Your stores are empty, so there's nothing the sailors would take.", "red", "warn"))
+	var f := UIKit.flow(8, 8)
+	left.add_child(f)
+	for pid in goods:
+		var b := KitButton.new()
+		b.theme_type_variation = "RowOn" if pid == _pay_id else "Row"
+		b.custom_minimum_size = Vector2(92, 92)
+		b.tooltip_text = ResourceManager.get_item_label(pid)
+		var s := UIKit.item_slot(pid, ResourceManager.get_amount(pid), 74)
+		s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		s.offset_left = 9; s.offset_right = -9; s.offset_top = 7; s.offset_bottom = -11
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(s)
+		b.pressed.connect(func(): _pay_id = pid; _refresh(); settle())
+		f.add_child(b)
+	# the bargain
+	var right := UIKit.vbox(6 if UIManager.is_compact() else 12, BoxContainer.ALIGNMENT_CENTER)
+	right.custom_minimum_size = Vector2(520, 0)
+	row.add_child(right)
+	var deal := UIKit.hbox(20, BoxContainer.ALIGNMENT_CENTER)
+	right.add_child(deal)
+	var give := UIKit.vbox(2)
+	give.custom_minimum_size = Vector2(170, 0)
+	give.add_child(UIKit.centered(UIKit.label("YOU GIVE", "Caption")))
+	_pay_slot = UIKit.item_slot(_pay_id if _pay_id != "" else "wood", 0, 74 if UIManager.is_compact() else 104)
+	_pay_slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	give.add_child(_pay_slot)
+	_pay_name = UIKit.centered(UIKit.label(ResourceManager.get_item_label(_pay_id) if _pay_id != "" else "Nothing", "Strong"))
+	give.add_child(_pay_name)
+	_pay_have = UIKit.centered(UIKit.label("", "Small"))
+	give.add_child(_pay_have)
+	deal.add_child(give)
+	deal.add_child(UIKit.glyph_rect("arrow", 46, Color("a87b3c")))
+	var gets := UIKit.vbox(2)
+	gets.custom_minimum_size = Vector2(170, 0)
+	gets.add_child(UIKit.centered(UIKit.label("YOU GET", "Caption")))
+	_get_slot = UIKit.item_slot(rid, _qty, 74 if UIManager.is_compact() else 104)
+	_get_slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	gets.add_child(_get_slot)
+	gets.add_child(UIKit.centered(UIKit.label(ResourceManager.get_item_label(rid), "Strong")))
+	gets.add_child(UIKit.centered(UIKit.label("%d aboard" % stock, "Small")))
+	deal.add_child(gets)
+	var act := UIKit.hbox(16, BoxContainer.ALIGNMENT_CENTER)
+	right.add_child(act)
+	act.add_child(UIKit.stepper(_qty, 1, stock, func(v): _qty = v; _update()))
+	_btn = UIKit.button("Trade", "green", _on_trade, "", Vector2(200, 80))
+	act.add_child(_btn)
+	_update()
+
+func _update() -> void:
+	(_get_slot.get_meta("label") as Label).text = str(_qty)
+	if _pay_id == "":
+		_btn.disabled = true
+		(_pay_slot.get_meta("label") as Label).text = ""
+		return
+	var pay: int = TradePortManager.get_pay_qty(_selected, _qty, _pay_id)
+	var have := int(ResourceManager.get_amount(_pay_id))
+	var l: Label = _pay_slot.get_meta("label")
+	l.text = str(pay)
+	l.add_theme_color_override("font_color", UIKit.CREAM if have >= pay else UIKit.CREAM_RED)
+	_pay_have.text = "have %d" % have
+	_pay_have.add_theme_color_override("font_color", UIKit.MUTED if have >= pay else UIKit.RED)
+	_btn.disabled = have < pay
+
+func _on_trade() -> void:
 	if _pay_id == "":
 		return
 	var err = TradePortManager.execute_trade(_selected, _qty, _pay_id)
 	if err == "":
+		AudioManager.play("coin")
 		SignalBus.show_notification.emit("Trade complete!")
 		_qty = 1
-		_rebuild()
-	elif _status_label:
-		_status_label.text = err
+		_refresh()
+		settle()
+	else:
+		SignalBus.show_notification_timed.emit(err, 1.6)

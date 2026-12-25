@@ -39,7 +39,7 @@ func _go(phase: String) -> void:
 	settle()
 
 func _banner(place: String, tall: float) -> Control:
-	var path := "res://assets/ui/scenes/%s.png" % place
+	var path := "res://assets/ui/kit/scene_%s.jpg" % place
 	var box := UIKit.card("WellDark")
 	box.custom_minimum_size.y = tall
 	box.clip_contents = true

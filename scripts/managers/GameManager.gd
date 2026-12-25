@@ -69,10 +69,10 @@ func _ready() -> void:
 	if SaveManager.has_save():
 		if SaveManager.load_game():
 			_rebuild_visuals_from_save()
-			_calculate_offline_earnings(SaveManager.last_save_timestamp)
 			# Baseline income scales with happiness — start from the loaded
 			# city's real value instead of 100% until the next day tick
 			city_happiness = CitizenManager.calculate_city_happiness()
+			_enter(func(): _calculate_offline_earnings(SaveManager.last_save_timestamp))
 			return
 
 	# No usable save: a first-ever launch, or a slot from before the current map.
@@ -81,12 +81,58 @@ func _ready() -> void:
 	PrestigeManager.reset()
 	_reset_managers()
 	_start_fresh()
-	if SaveManager.rejected_old_save:
-		SaveManager.rejected_old_save = false
-		SignalBus.show_notification_timed.emit(
-			"That city was built on the old map, which no longer exists — a new town has been founded. (Your old save was kept as a backup.)", 6.0)
-	else:
-		TutorialManager.start()
+	var from_old_map: bool = SaveManager.rejected_old_save
+	SaveManager.rejected_old_save = false
+	_enter(func():
+		if from_old_map:
+			SignalBus.show_notification_timed.emit(
+				"That city was built on the old map, which no longer exists — a new town has been founded. (Your old save was kept as a backup.)", 6.0)
+			await get_tree().create_timer(6.5).timeout   # the game has changed a lot: show them round too
+		TutorialManager.start(), true)
+
+# The first scene of a launch opens on the title screen, over the living town.
+# begin runs once the player steps in; unfounded means the town behind it is a
+# blank one that only becomes theirs if they found it.
+func _enter(begin: Callable, unfounded: bool = false) -> void:
+	var title := get_node_or_null("CanvasLayer/TitleScreen")
+	if SaveManager.title_seen or title == null:
+		begin.call()
+		return
+	SaveManager.title_seen = true
+	SaveManager.at_title = true
+	TimeManager.set_process(false)
+	var hud := get_node("CanvasLayer/HUD") as CanvasLayer   # its own layer, not a Control
+	hud.visible = false
+	var step_in := func():
+		title.dismiss()
+		await title.closed
+		SaveManager.at_title = false
+		TimeManager.set_process(true)
+		hud.visible = true
+		begin.call()
+	title.continue_pressed.connect(step_in)
+	title.load_pressed.connect(func(slot: int):
+		if slot == SaveManager.active_slot:
+			step_in.call()
+		else:
+			_go_to_slot(slot, false))
+	title.new_game_pressed.connect(func(slot: int):
+		if unfounded and slot == SaveManager.active_slot:
+			step_in.call()
+		else:
+			_go_to_slot(slot, true))
+	title.open.call_deferred()
+
+func _go_to_slot(slot: int, new_town: bool) -> void:
+	SaveManager.active_slot = slot
+	SaveManager.settings["last_slot"] = slot
+	SaveManager.save_settings()
+	SaveManager.pending_new_game = new_town or not SaveManager.has_save(slot)
+	var tree := get_tree()
+	UIKit.fade_through(func():
+		SaveManager.at_title = false
+		TimeManager.set_process(true)
+		tree.reload_current_scene(), 0.3, "To the road…")
 
 func _reset_managers() -> void:
 	EconomyManager.gold          = 0.0
@@ -228,6 +274,8 @@ func _clear_world_for_prestige() -> void:
 
 
 func _process(delta: float) -> void:
+	if SaveManager.at_title:
+		return
 	_tick_acc += delta
 	while _tick_acc >= 1.0:
 		_tick_acc -= 1.0

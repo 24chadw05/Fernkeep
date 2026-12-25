@@ -1,4 +1,4 @@
-extends Control
+extends KitPanel
 
 # The Kitchen — GDD "Cooking & tavern quests". A board of meal requests from
 # citizens; cooking one is a two-part minigame:
@@ -10,18 +10,6 @@ extends Control
 # ingredients go in the pot as soon as cooking starts (CookingManager).
 
 enum Phase { BOARD, PREP, SIMMER, RESULT }
-
-const ICON_FALLBACK := "res://assets/ui/cooking_pot.png"
-const HEARTH := "res://assets/ui/kitchen_hearth.png"
-const FLAME := "res://assets/ui/kitchen_flame.png"
-const POT := "res://assets/ui/kitchen_pot.png"
-const STAR_FULL := "res://assets/ui/star_full.png"
-const STAR_EMPTY := "res://assets/ui/star_empty.png"
-
-const INK := Color(0.227, 0.157, 0.094)
-const MUTED := Color(0.42, 0.33, 0.22)
-const GOOD := Color(0.15, 0.45, 0.12)
-const BAD := Color(0.62, 0.15, 0.1)
 
 # Prep
 const PREP_BASE_SECONDS: float = 4.0
@@ -53,161 +41,111 @@ var _in_band: float = 0.0
 var _simmer_time: float = 0.0
 var _sizzle_acc: float = 0.0
 
-var _body: VBoxContainer
-var _title: Label
-var _step_icons: Array = []
+var _step_slots: Array = []
 var _timer_bar: ProgressBar
-var _heat_bar: ProgressBar
+var _timer_left: Label
+var _heat_bar: Control
+var _heat_mark: Control
 var _simmer_bar: ProgressBar
-var _flame: TextureRect
+var _hearth: KitHearth
 var _hint: Label
 
 func _ready() -> void:
-	visible = false
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dim := ColorRect.new()
-	dim.color = Color(0.08, 0.06, 0.04, 0.55)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-
-	# Centred via anchors + offsets (setting .position on a centre-anchored
-	# control places it in parent space, i.e. off the top-left of the screen).
-	var panel := PanelContainer.new()
-	panel.name = "Panel"
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -600.0
-	panel.offset_right = 600.0
-	panel.offset_top = -410.0
-	panel.offset_bottom = 410.0
-	add_child(panel)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
-	panel.add_child(margin)
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 14)
-	margin.add_child(outer)
-
-	var header := HBoxContainer.new()
-	var pot_icon := TextureRect.new()
-	pot_icon.texture = load(ICON_FALLBACK)
-	pot_icon.custom_minimum_size = Vector2(64, 64)
-	pot_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pot_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	header.add_child(pot_icon)
-	_title = _label("The Kitchen", 40)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_title)
-	var close := Button.new()
-	close.text = "✕"
-	close.custom_minimum_size = Vector2(76, 72)
-	close.add_theme_font_size_override("font_size", 32)
-	close.pressed.connect(_close)
-	header.add_child(close)
-	outer.add_child(header)
-	outer.add_child(HSeparator.new())
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(scroll)
-	_body = VBoxContainer.new()
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 12)
-	scroll.add_child(_body)
-
+	make_window("The Kitchen", Vector2(1160, 860), "red", "food")
+	add_dimmer(false)
 	SignalBus.open_kitchen_panel.connect(show_panel)
-	SignalBus.close_all_panels.connect(_close)
 	# Not resource_changed: producing buildings fire it every second, which would
 	# rebuild the board (and reset its scroll) constantly. The board re-reads
 	# the pantry whenever it's shown or the requests change.
-	CookingManager.requests_changed.connect(func(): if visible and phase == Phase.BOARD: _show_board())
+	CookingManager.requests_changed.connect(func(): if phase == Phase.BOARD: refresh_if_open())
 
 func show_panel() -> void:
-	_show_board()
-	visible = true
+	phase = Phase.BOARD
+	open_panel()
 
-func _close() -> void:
-	if not visible:
+func close_panel() -> void:
+	if not is_open():
 		return
 	if phase == Phase.PREP or phase == Phase.SIMMER:
-		_finish(0)   # walking away from the stove spoils the dish
+		phase = Phase.BOARD
+		_stoking = false
+		CookingManager.finish_cooking(_req_id, 0)   # walking away from the stove spoils the dish
+		AudioManager.play("cook_fail", 0.0, 0)
 	phase = Phase.BOARD
-	visible = false
+	super.close_panel()
+
+func _refresh() -> void:
+	if phase == Phase.BOARD:
+		_fill_board()
+
+func _wipe(title: String) -> VBoxContainer:
+	win.set_title(title)
+	UIKit.clear(win.header)
+	win.header.visible = false
+	UIKit.clear(win.footer)
+	win.footer.visible = false
+	win.scroller().scroll_vertical = 0
+	UIKit.clear(win.list(12))
+	return win.list()
 
 # ── board ─────────────────────────────────────────────────────────────────────
 
 func _show_board() -> void:
 	phase = Phase.BOARD
-	_title.text = "The Kitchen"
-	_clear()
+	_fill_board()
+	settle()
+	UIKit.stagger(win.list())
+
+func _fill_board() -> void:
+	var list := _wipe("The Kitchen")
 	if not CookingManager.has_kitchen():
-		_body.add_child(_label("Build a Tavern to open the kitchen — citizens will start asking for meals.", 26, MUTED, true))
+		list.add_child(UIKit.empty_state("food", "No kitchen yet", "Build a Tavern and your citizens will start asking for their favourite meals.",
+			UIKit.button("Build a Tavern", "green", func(): SignalBus.open_build_menu.emit(), "", Vector2(260, 80))))
 		return
 	if CookingManager.requests.is_empty():
-		_body.add_child(_label("No one has asked for a meal yet. Requests arrive each morning.", 26, MUTED, true))
+		list.add_child(UIKit.empty_state("food", "No orders just now", "Someone will be hungry by morning."))
 		return
-	_body.add_child(_label("Cook what your citizens are craving. Every dish grants its own timed bonus — the better you cook, the longer it lasts. Food bonuses don't stack: the same dish refreshes its timer, and only the strongest bonus to each stat counts.", 22, MUTED, true))
+	list.add_child(UIKit.label("Cook what someone craves and the whole town enjoys a bonus. The better the meal, the longer it lasts.", "Body", null, true))
 	for req in CookingManager.requests:
-		_body.add_child(_request_card(req))
+		list.add_child(_request_card(req))
+	list.add_child(UIKit.note("Meal bonuses don't add up: only the strongest of each kind counts, and cooking the same dish again renews it.", "plain"))
 
 func _request_card(req: Dictionary) -> Control:
-	var dish = DataManager.get_dish(req.dish_id)
-	var card := PanelContainer.new()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	var dish := DataManager.get_dish(req.dish_id)
+	var card := UIKit.card()
+	var row := UIKit.hbox(18)
 	card.add_child(row)
-
-	var info := VBoxContainer.new()
+	var npc = CitizenManager.get_citizen_by_id(str(req.get("npc_id", "")))
+	row.add_child(UIKit.portrait_frame(npc, 84))
+	var info := UIKit.vbox(5, BoxContainer.ALIGNMENT_CENTER)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tags: Array = []
-	if req.get("seasonal", false):
-		tags.append("★ in season")
-	if not RecipeManager.is_dish_unlocked(req.dish_id):
-		tags.append("NEW RECIPE — cook it well to add it to tavern menus")
-	if CookingManager.is_mastered(req.dish_id):
-		tags.append("Mastered")
-	else:
-		var perfect = int(CookingManager.perfect_counts.get(req.dish_id, 0))
-		if perfect > 0:
-			tags.append("Perfect cooks: %d/%d" % [perfect, CookingManager.MASTERY_PERFECTS])
-	info.add_child(_label(str(dish.get("name", req.dish_id)), 30))
-	info.add_child(_label("For %s   •   %d day(s) left" % [req.npc_name, int(req.days_left)], 22, MUTED))
-	var buff_text := CookingManager.describe_buff(req.dish_id, bool(req.get("seasonal", false)))
-	if buff_text != "":
-		info.add_child(_label("✦ " + buff_text + "  (perfect cook)", 22, Color(0.35, 0.25, 0.5), true))
-	if not tags.is_empty():
-		info.add_child(_label("   ".join(PackedStringArray(tags)), 20, GOOD))
-
-	var need := CookingManager.missing_ingredients(req)
-	var ing_row := HBoxContainer.new()
-	ing_row.add_theme_constant_override("separation", 14)
-	for res_id in dish.get("ingredients", {}):
-		var have = int(ResourceManager.get_amount(res_id))
-		var want = int(dish.ingredients[res_id])
-		var cell := HBoxContainer.new()
-		cell.add_child(_icon(res_id, 36))
-		cell.add_child(_label("%d/%d" % [mini(have, want), want], 20, BAD if need.has(res_id) else INK))
-		cell.tooltip_text = ResourceManager.get_item_label(res_id)
-		ing_row.add_child(cell)
-	info.add_child(ing_row)
 	row.add_child(info)
-
-	var cook := Button.new()
-	cook.text = "Cook"
-	cook.custom_minimum_size = Vector2(180, 80)
-	cook.add_theme_font_size_override("font_size", 30)
+	info.add_child(UIKit.ellipsis(UIKit.label(str(dish.get("name", req.dish_id)), "H2")))
+	info.add_child(UIKit.ellipsis(UIKit.label("%s would love this" % req.npc_name, "Small")))
+	var buff := CookingManager.describe_buff(req.dish_id, bool(req.get("seasonal", false)))
+	if buff != "":
+		var line := UIKit.hbox(8)
+		line.add_child(UIKit.glyph_rect("sparkle", 22, UIKit.VIOLET))
+		line.add_child(UIKit.label(UIKit.clean(buff), "Small", UIKit.VIOLET, true))
+		info.add_child(line)
+	var tags := UIKit.flow(8, 6)
+	tags.add_child(UIKit.chip("clock", "%s left" % UIKit.plural(int(req.days_left), "day"), "red" if int(req.days_left) <= 1 else "plain"))
+	if req.get("seasonal", false):
+		tags.add_child(UIKit.chip(["season_spring", "season_summer", "season_autumn", "season_winter"][TimeManager.current_season_index], "In season", "green"))
+	if not RecipeManager.is_dish_unlocked(req.dish_id):
+		tags.add_child(UIKit.chip("star", "New recipe", "gold", "Cook it well to add it to your tavern menus"))
+	if CookingManager.is_mastered(req.dish_id):
+		tags.add_child(UIKit.chip("crown", "Mastered", "violet"))
+	else:
+		var perfect := int(CookingManager.perfect_counts.get(req.dish_id, 0))
+		if perfect > 0:
+			tags.add_child(UIKit.chip("star", "Perfect %d of %d" % [perfect, CookingManager.MASTERY_PERFECTS], "gold"))
+	info.add_child(tags)
+	row.add_child(UIKit.cost_line(dish.get("ingredients", {}), 72))
+	var need := CookingManager.missing_ingredients(req)
+	var cook := UIKit.button("Cook", "green", _start_cooking.bind(int(req.id)), "", Vector2(150, 84))
 	cook.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cook.disabled = not need.is_empty()
-	if not need.is_empty():
-		var parts: Array = []
-		for res_id in need:
-			parts.append("%d %s" % [need[res_id], ResourceManager.get_item_label(res_id)])
-		cook.tooltip_text = "Still need: " + ", ".join(PackedStringArray(parts))
-	cook.pressed.connect(_start_cooking.bind(int(req.id)))
 	row.add_child(cook)
 	return card
 
@@ -233,31 +171,27 @@ func _start_cooking(req_id: int) -> void:
 	_build_prep_view()
 
 func _build_prep_view() -> void:
-	_title.text = "Cooking: %s" % _dish.get("name", "")
-	_clear()
-	_body.add_child(_label("Add the ingredients in the order shown — quickly! Decoys are in the pantry too.", 24, MUTED, true))
-
-	var strip := HBoxContainer.new()
-	strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_theme_constant_override("separation", 10)
-	_step_icons.clear()
+	var list := _wipe(str(_dish.get("name", "Cooking")))
+	list.add_child(UIKit.centered(UIKit.label("Tap the ingredients in this order", "H2")))
+	var strip := UIKit.hbox(8, BoxContainer.ALIGNMENT_CENTER)
+	_step_slots.clear()
 	for i in _steps.size():
-		var slot := PanelContainer.new()
-		var ic := _icon(_steps[i], 72)
-		ic.modulate = Color(1, 1, 1, 0.35)          # dim until it's been added
-		slot.add_child(ic)
+		var slot := UIKit.item_slot(_steps[i], -1, 92)
+		slot.pivot_offset = Vector2(46, 46)
 		strip.add_child(slot)
 		if i < _steps.size() - 1:
-			strip.add_child(_label("›", 36, MUTED))
-		_step_icons.append(ic)
-	_body.add_child(strip)
-
-	_timer_bar = ProgressBar.new()
-	_timer_bar.max_value = _prep_total
-	_timer_bar.value = _prep_left
-	_timer_bar.show_percentage = false
-	_timer_bar.custom_minimum_size = Vector2(0, 22)
-	_body.add_child(_timer_bar)
+			strip.add_child(UIKit.glyph_rect("right", 22, UIKit.MUTED))
+		_step_slots.append(slot)
+	list.add_child(strip)
+	var time := UIKit.hbox(12)
+	time.add_child(UIKit.glyph_rect("clock", 30, UIKit.MUTED))
+	_timer_bar = UIKit.progress(_prep_left, _prep_total, "gold", 28)
+	_timer_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	time.add_child(_timer_bar)
+	_timer_left = UIKit.label("", "Num")
+	_timer_left.custom_minimum_size = Vector2(54, 0)
+	time.add_child(_timer_left)
+	list.add_child(time)
 
 	# The pantry: every real ingredient once, plus decoys, shuffled.
 	var pantry_ids: Array = []
@@ -269,34 +203,52 @@ func _build_prep_view() -> void:
 		pantry_ids.append(decoy_pool[i])
 	pantry_ids.shuffle()
 
-	var pantry := HFlowContainer.new()
+	list.add_child(UIKit.section("The pantry"))
+	var pantry := UIKit.flow(14, 14)
 	pantry.alignment = FlowContainer.ALIGNMENT_CENTER
-	pantry.add_theme_constant_override("h_separation", 16)
-	pantry.add_theme_constant_override("v_separation", 16)
 	for res_id in pantry_ids:
-		var cell := VBoxContainer.new()
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(132, 132)
-		b.icon = _tex(res_id)
-		b.expand_icon = true
-		b.tooltip_text = ResourceManager.get_item_label(res_id)
+		var b := KitButton.new()
+		b.theme_type_variation = "Row"
+		b.custom_minimum_size = Vector2(176, 166)
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		var col := UIKit.vbox(2, BoxContainer.ALIGNMENT_CENTER)
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		col.offset_left = 8; col.offset_right = -8; col.offset_top = 8; col.offset_bottom = -14
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pic := UIKit.rect(UIKit.item_icon(res_id), 96)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(pic)
+		col.add_child(UIKit.ellipsis(UIKit.centered(UIKit.label(ResourceManager.get_item_label(res_id), "Small", UIKit.INK))))
+		b.add_child(col)
 		b.pressed.connect(_on_pantry.bind(res_id, b))
-		cell.add_child(b)
-		var name_lbl := _label(ResourceManager.get_item_label(res_id), 18, MUTED)
-		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cell.add_child(name_lbl)
-		pantry.add_child(cell)
-	_body.add_child(pantry)
-	_hint = _label("", 22, BAD)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(_hint)
+		pantry.add_child(b)
+	list.add_child(pantry)
+	_hint = UIKit.centered(UIKit.label(" ", "Strong", UIKit.RED))
+	list.add_child(_hint)
+	_mark_step()
+	settle()
+
+# Done steps are ticked, the next one stands out, the rest wait.
+func _mark_step() -> void:
+	for i in _step_slots.size():
+		var s: Control = _step_slots[i]
+		s.modulate.a = 1.0 if i <= _step_idx else 0.45
+		if i == _step_idx:
+			UIKit.pop(s, 1.14)
+		if i == _step_idx - 1 and not s.has_meta("ticked"):
+			s.set_meta("ticked", true)
+			var tick := UIKit.glyph_rect("check", 44, Color("5d9b34"))
+			tick.position = Vector2(56, 52)
+			tick.size = Vector2(44, 44)
+			s.add_child(tick)
 
 func _on_pantry(res_id: String, button: Button) -> void:
 	if phase != Phase.PREP:
 		return
 	if _step_idx < _steps.size() and _steps[_step_idx] == res_id:
-		_step_icons[_step_idx].modulate = Color.WHITE
 		_step_idx += 1
+		_mark_step()
+		_hint.text = " "
 		AudioManager.play("chop", 0.08, 0)
 		if _step_idx >= _steps.size():
 			_prep_finished = true
@@ -304,98 +256,89 @@ func _on_pantry(res_id: String, button: Button) -> void:
 	else:
 		_mistakes += 1
 		AudioManager.play("error", 0.0, 0)
-		_hint.text = "Not that one — %d mistake(s)." % _mistakes
-		var tw := create_tween()          # a little shake on the wrong button
-		var x0 := button.position.x
-		for dx in [-8.0, 8.0, -5.0, 0.0]:
-			tw.tween_property(button, "position:x", x0 + dx, 0.04)
+		_hint.text = "Not that one! %s so far." % UIKit.plural(_mistakes, "mistake")
+		UIKit.shake(button)
 
 # ── simmer ────────────────────────────────────────────────────────────────────
 
-func _begin_simmer() -> void:
+const GAUGE := Vector2(72, 300)
+
+func _begin_simmer(late: bool = false) -> void:
 	phase = Phase.SIMMER
 	_heat = 0.2
 	_stoking = false
 	_in_band = 0.0
 	_simmer_time = 0.0
-	_clear()
-	_body.add_child(_label("Hold “Stoke the fire” to keep the heat in the green band until the stew is simmered.", 24, MUTED, true))
+	var list := _wipe(str(_dish.get("name", "Cooking")))
+	list.add_child(UIKit.centered(UIKit.label("Hold the button to feed the fire. Keep it in the green.", "H2")))
+	if late:
+		list.add_child(UIKit.note("Out of time! The rest went in any old how.", "amber", "clock"))
+	var row := UIKit.hbox(44, BoxContainer.ALIGNMENT_CENTER)
+	list.add_child(row)
+	_hearth = KitHearth.new()
+	row.add_child(_hearth)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 40)
+	# Heat gauge: a tall well with the good band painted on, and a marker riding it
+	_heat_bar = UIKit.card("WellDark")
+	_heat_bar.custom_minimum_size = GAUGE
+	_heat_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var inner := Control.new()
+	_heat_bar.add_child(inner)
+	row.add_child(_heat_bar)
+	for e in [[0.0, BAND_LOW, Color("4f7f9c")], [BAND_LOW, BAND_HIGH, Color("6fae3a")], [BAND_HIGH, 1.0, Color("c23b2c")]]:
+		var z := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = e[2] if e[0] == BAND_LOW else Color(e[2], 0.55)
+		sb.set_corner_radius_all(5)
+		z.add_theme_stylebox_override("panel", sb)
+		z.anchor_right = 1.0
+		z.anchor_top = 1.0 - e[1]
+		z.anchor_bottom = 1.0 - e[0]
+		z.offset_top = 1; z.offset_bottom = -1
+		inner.add_child(z)
+	_heat_mark = Panel.new()
+	var ms := StyleBoxFlat.new()
+	ms.bg_color = Color("fff3d0")
+	ms.border_color = Color("3a2210")
+	ms.set_border_width_all(3)
+	ms.set_corner_radius_all(8)
+	_heat_mark.add_theme_stylebox_override("panel", ms)
+	_heat_mark.anchor_right = 1.0
+	_heat_mark.offset_left = -16; _heat_mark.offset_right = 16
+	inner.add_child(_heat_mark)
 
-	# Hearth, with the flame and pot layered on top of it
-	var hearth := TextureRect.new()
-	hearth.texture = load(HEARTH)
-	hearth.custom_minimum_size = Vector2(384, 256)      # the 192x128 art at 2x
-	hearth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_flame = TextureRect.new()
-	_flame.texture = load(FLAME)
-	_flame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hearth.add_child(_flame)
-	var pot := TextureRect.new()
-	pot.texture = load(POT)
-	pot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pot.size = Vector2(128, 96)
-	pot.position = Vector2(128, 112)
-	hearth.add_child(pot)
-	row.add_child(hearth)
-
-	# Heat gauge with its target band marked
-	var gauge := VBoxContainer.new()
-	gauge.add_child(_label("Heat", 24))
-	_heat_bar = ProgressBar.new()
-	_heat_bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
-	_heat_bar.max_value = 1.0
-	_heat_bar.show_percentage = false
-	_heat_bar.custom_minimum_size = Vector2(60, 256)
-	var band := ColorRect.new()
-	band.color = Color(0.3, 0.7, 0.3, 0.45)
-	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.position = Vector2(0, 256 * (1.0 - BAND_HIGH))
-	band.size = Vector2(60, 256 * (BAND_HIGH - BAND_LOW))
-	_heat_bar.add_child(band)
-	gauge.add_child(_heat_bar)
-	row.add_child(gauge)
-	_body.add_child(row)
-
-	_body.add_child(_label("Simmered", 22, MUTED))
-	_simmer_bar = ProgressBar.new()
-	_simmer_bar.max_value = SIMMER_GOAL
-	_simmer_bar.show_percentage = false
-	_simmer_bar.custom_minimum_size = Vector2(0, 22)
-	_body.add_child(_simmer_bar)
-
-	var stoke := Button.new()
-	stoke.text = "Stoke the fire (hold)"
-	stoke.custom_minimum_size = Vector2(420, 96)
+	_simmer_bar = UIKit.progress(0, SIMMER_GOAL, "green", 34, "Simmering")
+	list.add_child(_simmer_bar)
+	var stoke := UIKit.button("Hold to stoke the fire", "gold", Callable(), "", Vector2(460, 100))
 	stoke.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	stoke.add_theme_font_size_override("font_size", 32)
 	stoke.button_down.connect(func(): _stoking = true)
 	stoke.button_up.connect(func(): _stoking = false)
-	_body.add_child(stoke)
+	win.footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	win.footer.add_child(stoke)
 	_update_simmer_visuals()
+	settle()
 
 func _update_simmer_visuals() -> void:
-	_heat_bar.value = _heat
 	_simmer_bar.value = _in_band
 	var ok := _heat >= BAND_LOW and _heat <= BAND_HIGH
-	_heat_bar.modulate = Color(0.8, 1.2, 0.8) if ok else (Color(1.3, 0.8, 0.7) if _heat > BAND_HIGH else Color(1, 1, 1))
-	# The flame is anchored on the logs and grows with the heat.
-	var w := 192.0 * (0.6 + 0.4 * _heat)
-	var h := maxf(4.0, 128.0 * _heat)
-	_flame.size = Vector2(w, h)
-	_flame.position = Vector2(192.0 - w / 2.0, 208.0 - h)
+	_hearth.heat = _heat
+	_hearth.simmering = ok
+	_heat_mark.anchor_top = 1.0 - _heat
+	_heat_mark.anchor_bottom = 1.0 - _heat
+	_heat_mark.offset_top = -9
+	_heat_mark.offset_bottom = 9
 
 func _process(delta: float) -> void:
+	if not is_open():
+		return
 	match phase:
 		Phase.PREP:
 			_prep_left -= delta
 			_timer_bar.value = maxf(_prep_left, 0.0)
+			_timer_left.text = "%d" % ceili(maxf(_prep_left, 0.0))
+			_timer_left.add_theme_color_override("font_color", UIKit.RED if _prep_left < 2.5 else UIKit.INK)
 			if _prep_left <= 0.0:
-				_hint.text = "Out of time — the rest goes in any old how."
-				_begin_simmer()
+				_begin_simmer(true)
 		Phase.SIMMER:
 			_heat = clampf(_heat + (HEAT_RISE if _stoking else -HEAT_FALL) * delta, 0.0, 1.0)
 			_simmer_time += delta
@@ -419,74 +362,31 @@ func _score() -> int:
 # ── result ────────────────────────────────────────────────────────────────────
 
 func _finish(stars: int) -> void:
+	phase = Phase.RESULT      # before finish_cooking: that reports a changed board
 	var result := CookingManager.finish_cooking(_req_id, stars)
 	_stoking = false
-	phase = Phase.RESULT
 	AudioManager.play("cook_success" if stars > 0 else "cook_fail", 0.0, 0)
-	if not visible:
-		return
-	_clear()
-	var star_row := HBoxContainer.new()
-	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in 3:
-		var s := TextureRect.new()
-		s.texture = load(STAR_FULL if i < stars else STAR_EMPTY)
-		s.custom_minimum_size = Vector2(96, 96)
-		s.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		star_row.add_child(s)
-	_body.add_child(star_row)
-
-	var headline: String = ["Ruined! The ingredients are lost — but they're still hungry.",
-		"Edible.", "Delicious!", "Perfect!"][stars]
-	var hl := _label(headline, 36, GOOD if stars > 0 else BAD)
-	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(hl)
-	if stars > 0 and not result.is_empty():
-		var lines: Array = []
+	var list := _wipe(str(_dish.get("name", "Served")))
+	list.add_child(UIKit.spacer(0, 14))
+	var row := UIKit.stars(stars, 104)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	list.add_child(row)
+	for i in row.get_child_count():      # they land one after another
+		var s: Control = row.get_child(i)
+		s.pivot_offset = Vector2(52, 52)
+		s.scale = Vector2.ZERO
+		s.create_tween().tween_property(s, "scale", Vector2.ONE, 0.36).set_delay(0.15 + 0.2 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	list.add_child(UIKit.centered(UIKit.label(["Ruined!", "Edible", "Delicious!", "Perfect!"][stars], "Display", UIKit.GREEN if stars > 0 else UIKit.RED)))
+	if stars == 0:
+		list.add_child(UIKit.centered(UIKit.label("The ingredients are lost, but they're still hungry. Try again.", "Body", null, true)))
+	elif not result.is_empty():
 		if result.buff_name != "":
-			lines.append("✦ %s for %s — %s" % [result.buff_name,
-				CookingManager.days_text(result.buff_days), result.buff_text])
-		lines.append("+%.0f reputation" % result.reputation)
+			list.add_child(UIKit.note(UIKit.clean("%s for %s: %s" % [result.buff_name, CookingManager.days_text(result.buff_days), result.buff_text]), "violet", "sparkle"))
+		list.add_child(UIKit.note("+%.0f reputation" % result.reputation, "gold", "star"))
 		if result.unlocked:
-			lines.append("New recipe learned — %s can go on tavern menus!" % result.dish)
+			list.add_child(UIKit.note("You've learned %s! Put it on a tavern menu." % result.dish, "green", "check"))
 		if result.mastered:
-			lines.append("%s mastered! Taverns earn +25%% serving it." % result.dish)
-		for l in lines:
-			var lbl := _label(l, 26)
-			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_body.add_child(lbl)
-	var done := Button.new()
-	done.text = "Back to the board"
-	done.custom_minimum_size = Vector2(360, 80)
-	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	done.add_theme_font_size_override("font_size", 28)
-	done.pressed.connect(_show_board)
-	_body.add_child(done)
-
-# ── helpers ───────────────────────────────────────────────────────────────────
-
-func _clear() -> void:
-	for c in _body.get_children():
-		_body.remove_child(c)
-		c.queue_free()
-
-func _label(text: String, size: int, color: Color = INK, wrap: bool = false) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
-
-func _tex(res_id: String) -> Texture2D:
-	var path := ResourceManager.get_item_icon_path(res_id)
-	return load(path) if path != "" and ResourceLoader.exists(path) else load(ICON_FALLBACK)
-
-func _icon(res_id: String, px: int) -> TextureRect:
-	var t := TextureRect.new()
-	t.texture = _tex(res_id)
-	t.custom_minimum_size = Vector2(px, px)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	return t
+			list.add_child(UIKit.note("%s mastered! Taverns earn 25%% more serving it." % result.dish, "green", "star"))
+	win.footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	win.footer.add_child(UIKit.button("Back to the orders", "green", _show_board, "", Vector2(340, 88)))
+	settle()

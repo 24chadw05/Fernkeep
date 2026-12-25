@@ -89,9 +89,13 @@ func _card(item: Dictionary) -> Control:
 	col.add_child(UIKit.label(item["blurb"], "Small", UIKit.MUTED, true))
 	col.add_child(UIKit.label(InteriorManager.describe(item["effect"]), "Strong", UIKit.GREEN, true))
 	if owned:
-		col.add_child(UIKit.chip("check", "In place", "green"))
+		var done := UIKit.chip("check", "In place", "green")
+		done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		col.add_child(done)
 	elif locked:
-		col.add_child(UIKit.chip("lock", why, "plain"))
+		var shut := UIKit.chip("lock", why, "plain")
+		shut.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		col.add_child(shut)
 	else:
 		var buy := UIKit.hbox(8)
 		var f := UIKit.flow(6, 6)

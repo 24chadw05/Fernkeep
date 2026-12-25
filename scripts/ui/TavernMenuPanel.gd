@@ -1,159 +1,108 @@
-extends Control
+extends KitPanel
 
-# Tavern menu management — assign unlocked dishes to this tavern's menu slots.
-# Dishes on the menu are served automatically each game day while staff are assigned.
+# A tavern's menu. Dishes on it are cooked and served every day while there are
+# staff to do it and ingredients in the stores.
 
 var current_building: PlacedBuilding = null
 
-@onready var title_label: Label = $Panel/Title
-@onready var subtitle_label: Label = $Panel/SubTitle
-@onready var close_button: Button = $Panel/CloseButton
-@onready var dish_list: VBoxContainer = $Panel/ScrollContainer/DishList
-
 func _ready() -> void:
-	visible = false
+	make_window("", Vector2(1160, 900), "red", "food")
 	SignalBus.open_tavern_menu.connect(show_panel)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
-	RecipeManager.recipes_updated.connect(func():
-		if visible and current_building:
-			_rebuild()
-	)
+	RecipeManager.recipes_updated.connect(refresh_if_open)
 
 func show_panel(building: PlacedBuilding) -> void:
 	current_building = building
-	_rebuild()
-	visible = true
+	open_panel()
 
-func _rebuild() -> void:
-	for child in dish_list.get_children():
-		child.queue_free()
-
-	var b = current_building
-	title_label.text = "%s — Menu" % b.get_display_name()
-	subtitle_label.text = "Tier %d  •  %d/%d menu slots  •  %d staff serving  •  Dishes are cooked each day if ingredients are in stock" % [
-		b.tier, b.menu.size(), b.get_menu_slots(), b.assigned_staff.size()
-	]
-	var spec_cuisine = str(b.get_spec_info().get("cuisine", ""))
-	if spec_cuisine != "":
-		subtitle_label.text += "  •  ★ Specialty: %s dishes (+25%% gold, 2× rep)" % spec_cuisine
-	if b.assigned_staff.is_empty():
-		subtitle_label.text += "  ⚠ No staff — nothing will be served!"
-
-	_add_header("ON THE MENU")
-	if b.menu.is_empty():
-		_add_hint("Nothing yet — add dishes below.")
-	for dish_id in b.menu:
-		_add_dish_row(dish_id, true)
-
-	_add_header("KNOWN RECIPES")
-	var any_available = false
-	for dish_id in RecipeManager.unlocked_dishes:
-		if dish_id in b.menu:
-			continue
-		any_available = true
-		_add_dish_row(dish_id, false)
-	if not any_available:
-		_add_hint("No further recipes known. Quests, seasons, and new ingredients unlock more.")
-
-	# Locked dishes — shown greyed with their unlock hints
-	var locked: Array = []
-	for dish_id in DataManager.recipes.get("dishes", {}):
-		if dish_id != "comment" and not RecipeManager.is_dish_unlocked(dish_id):
-			locked.append(dish_id)
-	if not locked.is_empty():
-		_add_header("UNDISCOVERED")
-		for dish_id in locked:
-			var dish = DataManager.get_dish(dish_id)
-			var lbl := Label.new()
-			var hint = RecipeManager.describe_unlock(dish.get("unlock", {}))
-			lbl.text = "🔒 %s   %s" % [dish.get("name", dish_id), hint]
-			lbl.add_theme_font_size_override("font_size", 22)
-			lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
-			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			dish_list.add_child(lbl)
-
-func _add_header(text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
-	dish_list.add_child(lbl)
-	dish_list.add_child(HSeparator.new())
-
-func _add_hint(text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 24)
-	lbl.add_theme_color_override("font_color", Color(0.4, 0.29, 0.18))
-	dish_list.add_child(lbl)
-
-func _add_dish_row(dish_id: String, on_menu: bool) -> void:
-	var dish = DataManager.get_dish(dish_id)
-	if dish.is_empty():
+func _refresh() -> void:
+	var b := current_building
+	if b == null:
 		return
+	win.set_title("%s Menu" % b.get_display_name())
+	UIKit.clear(win.header)
+	var chips := UIKit.flow(8, 8)
+	chips.add_child(UIKit.chip("food", "%d of %d dishes" % [b.menu.size(), b.get_menu_slots()], "gold"))
+	chips.add_child(UIKit.chip("people", "%d serving" % b.assigned_staff.size(), "plain" if not b.assigned_staff.is_empty() else "red"))
+	var cuisine := str(b.get_spec_info().get("cuisine", ""))
+	if cuisine != "":
+		chips.add_child(UIKit.chip("star", "%s dishes earn 25%% more" % cuisine.capitalize(), "violet", "…and double reputation"))
+	win.header.add_child(chips)
+	if b.assigned_staff.is_empty():
+		win.header.add_child(UIKit.note("No one works here, so nothing will be served.", "red", "warn"))
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	var list := win.list(10)
+	UIKit.clear(list)
+	list.add_child(UIKit.section("On the menu"))
+	for id in b.menu:
+		list.add_child(_dish(id, true))
+	for i in maxi(0, b.get_menu_slots() - b.menu.size()):
+		var empty := UIKit.card("Well")
+		empty.add_child(UIKit.centered(UIKit.label("Free space: add a dish from below", "Small")))
+		list.add_child(empty)
 
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var known: Array = []
+	for id in RecipeManager.unlocked_dishes:
+		if not (id in b.menu):
+			known.append(id)
+	list.add_child(UIKit.section("Recipes you know"))
+	if known.is_empty():
+		list.add_child(UIKit.note("Everything you know is on the menu. Quests, seasons and new ingredients teach you more.", "plain"))
+	for id in known:
+		list.add_child(_dish(id, false))
+	list_locked(list, "dishes", RecipeManager.is_dish_unlocked)
 
-	var name_lbl := Label.new()
-	name_lbl.text = dish.get("name", dish_id)
-	var b_cuisine = str(current_building.get_spec_info().get("cuisine", ""))
-	if b_cuisine != "" and str(dish.get("cuisine", "")) == b_cuisine:
-		name_lbl.text += "  ★"
-		name_lbl.add_theme_color_override("font_color", Color(0.41, 0.35, 0.16))
-	name_lbl.add_theme_font_size_override("font_size", 28)
-	info.add_child(name_lbl)
+# Still to be discovered: name and how. Shared with the Magic Tower.
+static func list_locked(list: VBoxContainer, kind: String, known: Callable) -> void:
+	var g := UIKit.grid(2, 10, 8)
+	var all: Dictionary = DataManager.recipes.get(kind, {})
+	for id in all:
+		if not (all[id] is Dictionary) or known.call(id):
+			continue
+		var card := UIKit.card("CardOff")
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row := UIKit.hbox(12)
+		card.add_child(row)
+		row.add_child(UIKit.glyph_rect("lock", 28))
+		var col := UIKit.vbox(-2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(UIKit.ellipsis(UIKit.label(str(all[id].get("name", id)), "Strong")))
+		col.add_child(UIKit.label(UIKit.clean(RecipeManager.describe_unlock(all[id].get("unlock", {}))), "Small", null, true))
+		row.add_child(col)
+		g.add_child(card)
+	if g.get_child_count() == 0:
+		g.free()
+		return
+	list.add_child(UIKit.section("Still to discover", str(g.get_child_count())))
+	list.add_child(g)
 
-	var ingredients: Dictionary = dish.get("ingredients", {})
-	var ing_parts: Array = []
-	for res_id in ingredients:
-		ing_parts.append("%s ×%d (%d)" % [
-			RecipeManager.pretty_name(res_id), int(ingredients[res_id]),
-			int(ResourceManager.get_amount(res_id))
-		])
-	var detail_lbl := Label.new()
-	detail_lbl.text = "%.0fg/serve  •  +%d rep  •  +%.0f happiness  •  Needs: %s" % [
-		float(dish.get("gold_per_serve", 0)), int(dish.get("reputation_gain", 0)),
-		float(dish.get("happiness_bonus", 0)), ", ".join(PackedStringArray(ing_parts))
-	]
-	detail_lbl.add_theme_font_size_override("font_size", 22)
-	detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var can_cook = ResourceManager.can_afford_cost(ingredients)
-	detail_lbl.add_theme_color_override("font_color",
-		Color(0.2, 0.45, 0.15) if can_cook else Color(0.62, 0.2, 0.12))
-	info.add_child(detail_lbl)
-
-	var tier_req = int(dish.get("tavern_tier_required", 1))
-	if current_building.tier < tier_req:
-		var tier_lbl := Label.new()
-		tier_lbl.text = "Requires tavern tier %d" % tier_req
-		tier_lbl.add_theme_font_size_override("font_size", 22)
-		tier_lbl.add_theme_color_override("font_color", Color(0.43, 0.21, 0.09))
-		info.add_child(tier_lbl)
-
-	row.add_child(info)
-
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(192, 68)
-	btn.add_theme_font_size_override("font_size", 26)
+func _dish(dish_id: String, on_menu: bool) -> PanelContainer:
+	var b := current_building
+	var dish := DataManager.get_dish(dish_id)
+	var special := str(b.get_spec_info().get("cuisine", "")) != "" and str(dish.get("cuisine", "")) == str(b.get_spec_info().get("cuisine", ""))
+	var card := UIKit.card("CardOn" if on_menu else "")
+	var row := UIKit.hbox(16)
+	card.add_child(row)
+	var col := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UIKit.ellipsis(UIKit.label(str(dish.get("name", dish_id)), "H2")))
+	var chips := UIKit.flow(8, 6)
+	chips.add_child(UIKit.price(float(dish.get("gold_per_serve", 0)), true, ""))
+	chips.add_child(UIKit.chip("reputation", "+%d" % int(dish.get("reputation_gain", 0)), "plain", "Reputation"))
+	chips.add_child(UIKit.chip("mood", "+%d" % int(dish.get("happiness_bonus", 0)), "plain", "Happiness"))
+	if special:
+		chips.add_child(UIKit.chip("star", "House speciality", "violet"))
+	col.add_child(chips)
+	var tier := int(dish.get("tavern_tier_required", 1))
+	if b.tier < tier:
+		col.add_child(UIKit.label("Needs a Tier %s tavern" % KitBuilding.TIER_NAMES[clampi(tier, 0, 3)], "Small", UIKit.AMBER))
+	row.add_child(col)
+	row.add_child(UIKit.cost_line(dish.get("ingredients", {}), 68))
+	var btn: Button
 	if on_menu:
-		btn.text = "Remove"
-		btn.pressed.connect(func():
-			current_building.remove_menu_dish(dish_id)
-			_rebuild()
-		)
+		btn = UIKit.button("Remove", "paper", func(): b.remove_menu_dish(dish_id); _refresh(); settle(), "", Vector2(140, 70))
 	else:
-		btn.text = "Add"
-		btn.disabled = not current_building.can_add_menu_dish() or current_building.tier < tier_req
-		btn.pressed.connect(func():
-			if current_building.add_menu_dish(dish_id):
-				_rebuild()
-		)
+		btn = UIKit.button("Add", "green", func(): if b.add_menu_dish(dish_id): _refresh(); settle(), "", Vector2(140, 70))
+		btn.disabled = not b.can_add_menu_dish() or b.tier < tier
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(btn)
-
-	dish_list.add_child(row)
-	dish_list.add_child(HSeparator.new())
+	return card

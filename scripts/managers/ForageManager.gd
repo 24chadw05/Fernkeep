@@ -36,6 +36,11 @@ const GROUNDS: Dictionary = {
 	"ruins":  {"name": "The Old Ruins",   "text": "Ivy over broken stone, and something that glints.", "min_level": 6, "mult": {"wild_honey": 0.3}, "extra": [["stone", 18], ["enchanted_ore", 9], ["rare_ingredients", 3]]},
 }
 
+const RARE: Array = ["rare_flowers", "rare_herbs", "rare_ingredients", "enchanted_ore", "enchanted_berries", "enchanted_mushroom"]
+
+func is_rare(id: String) -> bool:
+	return id in RARE
+
 var charges: int = MAX_CHARGES
 var visits: Dictionary = {}      # ground → trips made there
 
@@ -69,7 +74,7 @@ func start_trip(ground: String = "woods") -> Array:
 	pool.append_array(g["extra"].duplicate(true))
 	visits[ground] = int(visits.get(ground, 0)) + 1
 
-	var count: int = randi_range(6, 9) if season == "Winter" else randi_range(9, 13)
+	var count: int = randi_range(7, 10) if season == "Winter" else randi_range(11, 15)
 	var enchanted_chance: float = BASE_ENCHANTED_CHANCE + RecipeManager.get_rare_find_bonus()
 	var enchanted_id: String = ENCHANTED_BY_SEASON.get(season, "")
 	var can_enchant: bool = enchanted_id != "" and ProgressionManager.player_level >= ENCHANTED_MIN_LEVEL

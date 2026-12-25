@@ -1,142 +1,70 @@
-extends Control
+extends KitPanel
 
-# Queue of wanderers waiting to join the city — replaces the old blocking
-# ArrivalPopup. Opened from the circular arrivals button in the HUD.
-
-@onready var title_label: Label = $Panel/Title
-@onready var subtitle_label: Label = $Panel/SubTitle
-@onready var close_button: Button = $Panel/CloseButton
-@onready var arrival_list: VBoxContainer = $Panel/ScrollContainer/ArrivalList
-
+# Travellers waiting at the gates, hoping to settle.
 
 func _ready() -> void:
-	visible = false
-	SignalBus.open_arrivals_panel.connect(show_panel)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
-	CitizenManager.arrival_queue_changed.connect(_refresh_if_visible)
-	CitizenManager.housing_updated.connect(_refresh_if_visible)
+	make_window("At the Gates", Vector2(1120, 860), "green", "house")
+	SignalBus.open_arrivals_panel.connect(open_panel)
+	CitizenManager.arrival_queue_changed.connect(refresh_if_open)
+	CitizenManager.housing_updated.connect(refresh_if_open)
 
-func _refresh_if_visible() -> void:
-	if visible:
-		_rebuild()
-
-func show_panel() -> void:
-	_rebuild()
-	visible = true
-
-func _rebuild() -> void:
-	for child in arrival_list.get_children():
-		child.queue_free()
-
+func _refresh() -> void:
+	UIKit.clear(win.header)
+	var list := win.list(12)
+	UIKit.clear(list)
 	var pending: Array = CitizenManager.pending_arrivals
-	var open_housing = CitizenManager.get_available_housing_count()
-	var housing_text = "%d housing slot(s) open" % open_housing
-	if open_housing <= 0:
-		if BuildingManager.get_housing_buildings().is_empty():
-			housing_text = "No houses built — build a House first!"
-		else:
-			housing_text = "Housing full! Build more houses to accept arrivals."
-	subtitle_label.text = "%d waiting  •  %s" % [pending.size(), housing_text]
+	var beds: int = CitizenManager.get_available_housing_count()
+
+	var bar := UIKit.hbox(10)
+	bar.add_child(UIKit.chip("people", "%d waiting" % pending.size()))
+	bar.add_child(UIKit.chip("bed", UIKit.plural(beds, "free bed"), "green" if beds > 0 else "red"))
+	bar.add_child(UIKit.chip("reputation", "Demand %d/100" % roundi(CitizenManager.demand_score), "gold", "How many people want to live here"))
+	win.header.add_child(bar)
+	if beds <= 0 and not pending.is_empty():
+		var why := "You need a house before anyone can move in." if BuildingManager.get_housing_buildings().is_empty() \
+			else "Every bed is taken. Build or upgrade a house to make room."
+		var row := UIKit.hbox(12)
+		row.add_child(UIKit.note(why, "red", "warn"))
+		row.add_child(UIKit.button("Build", "gold", func(): close_panel(); SignalBus.open_build_menu.emit(), "build", Vector2(140, 66)))
+		win.header.add_child(row)
 
 	if pending.is_empty():
-		var lbl := Label.new()
-		lbl.text = "No one is waiting right now. Travellers arrive as your city's demand grows."
-		lbl.add_theme_font_size_override("font_size", 24)
-		lbl.add_theme_color_override("font_color", Color(0.42, 0.33, 0.22))
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		arrival_list.add_child(lbl)
+		list.add_child(UIKit.empty_state("house", "No one at the gates",
+			"Travellers come as word of your town spreads. Good work, happy people and free beds all bring more."))
 		return
-
 	for npc in pending:
-		arrival_list.add_child(_build_card(npc, open_housing > 0))
+		list.add_child(_card(npc, beds > 0))
 
-func _build_card(npc: NPC, can_accept: bool) -> Control:
-	var card := PanelContainer.new()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+func _card(npc: NPC, can_accept: bool) -> Control:
+	var card := UIKit.card("CardOn" if npc.is_special_skill else "")
+	var row := UIKit.hbox(18)
 	card.add_child(row)
+	row.add_child(UIKit.portrait_frame(npc, 118))
 
-	var portrait := TextureRect.new()
-	portrait.custom_minimum_size = Vector2(96, 96)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var idx = npc.look_index()
-	portrait.texture = load("res://assets/sprites/villager_%d.png" % idx)
-	row.add_child(portrait)
-
-	var info := VBoxContainer.new()
+	var info := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title := UIKit.hbox(12)
+	title.add_child(UIKit.label(npc.get_full_name(), "H2"))
+	title.add_child(UIKit.ellipsis(UIKit.label(KitPeople.subtitle(npc), "Small")))
+	info.add_child(title)
+	info.add_child(KitPeople.skill_chips(npc))
+	var facts := UIKit.flow(8, 6)
+	facts.add_child(UIKit.chip("gold", "Pays %s a day" % UIKit.amount(npc.daily_payment), "gold",
+		"Rent, paid to you every day" if npc.housing_type == "renter" else "Property tax, paid to you every day"))
+	facts.add_child(UIKit.chip("chest", "%s saved" % UIKit.num(npc.savings)))
+	if npc.kids > 0:
+		facts.add_child(UIKit.chip("people", UIKit.plural(npc.kids, "child", "children"), "plain", "Children cost their parents money every day"))
+	var hobby := DataManager.get_hobby(npc.hobby)
+	if not hobby.is_empty():
+		facts.add_child(UIKit.chip("heart", str(hobby.get("label", npc.hobby))))
+	info.add_child(facts)
 	row.add_child(info)
 
-	var name_lbl := Label.new()
-	name_lbl.text = npc.get_full_name()
-	name_lbl.add_theme_font_size_override("font_size", 28)
-	info.add_child(name_lbl)
-
-	var wealth_data = DataManager.get_wealth_level(npc.wealth_level)
-	var meta_lbl := Label.new()
-	meta_lbl.text = "Age %d  •  %s  •  Wealth %d" % [
-		npc.age, wealth_data.get("label", "Unknown"), npc.wealth_level
-	]
-	meta_lbl.add_theme_font_size_override("font_size", 22)
-	meta_lbl.add_theme_color_override("font_color", Color(0.42, 0.33, 0.22))
-	info.add_child(meta_lbl)
-
-	var good_data = DataManager.get_citizen_skill(npc.good_skill)
-	var bad_data = DataManager.get_bad_skill(npc.bad_skill)
-	var skill_type = "★ Special" if npc.is_special_skill else "Good"
-	var skills_lbl := Label.new()
-	skills_lbl.text = "%s: %s   •   Bad: %s" % [
-		skill_type,
-		good_data.get("label", npc.good_skill),
-		bad_data.get("label", npc.bad_skill),
-	]
-	skills_lbl.add_theme_font_size_override("font_size", 22)
-	skills_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if npc.is_special_skill:
-		skills_lbl.add_theme_color_override("font_color", Color(0.55, 0.42, 0.05))
-	info.add_child(skills_lbl)
-
-	var detail_lbl := Label.new()
-	var details = "Savings: %.0f gold" % npc.savings
-	var hobby_data = DataManager.get_hobby(npc.hobby)
-	if not hobby_data.is_empty():
-		details += "   •   Hobby: %s" % hobby_data.get("label", npc.hobby)
-	if npc.kids > 0:
-		details += "   •   Kids: %d" % npc.kids
-	detail_lbl.text = details
-	detail_lbl.add_theme_font_size_override("font_size", 22)
-	detail_lbl.add_theme_color_override("font_color", Color(0.42, 0.33, 0.22))
-	detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(detail_lbl)
-
-	var offer_lbl := Label.new()
-	var offer_type = "Rent" if npc.housing_type == "renter" else "Tax (owner)"
-	offer_lbl.text = "%s: %.0f gold/day" % [offer_type, npc.daily_payment]
-	offer_lbl.add_theme_font_size_override("font_size", 24)
-	offer_lbl.add_theme_color_override("font_color", Color(0.15, 0.45, 0.12))
-	info.add_child(offer_lbl)
-
-	var buttons := VBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(buttons)
-
-	var accept := Button.new()
-	accept.text = "Accept"
-	accept.custom_minimum_size = Vector2(190, 64)
+	var buttons := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
+	var accept := UIKit.button("Welcome", "green", func(): CitizenManager.accept_arrival(npc), "", Vector2(176, 70))
 	accept.disabled = not can_accept
-	if not can_accept:
-		accept.tooltip_text = "No housing available"
-	accept.pressed.connect(func(): CitizenManager.accept_arrival(npc))
+	accept.tooltip_text = "" if can_accept else "No free beds"
 	buttons.add_child(accept)
-
-	var decline := Button.new()
-	decline.text = "Decline"
-	decline.custom_minimum_size = Vector2(190, 64)
-	decline.pressed.connect(func(): CitizenManager.decline_arrival(npc))
-	buttons.add_child(decline)
-
+	buttons.add_child(UIKit.button("Turn away", "paper", func(): CitizenManager.decline_arrival(npc), "", Vector2(176, 62)))
+	row.add_child(buttons)
 	return card

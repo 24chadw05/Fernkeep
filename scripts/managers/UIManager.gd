@@ -8,14 +8,18 @@ extends Node
 #    are allowed to sit over a panel.
 #  * Panels fit the screen. Each panel's "Panel" box was designed for a
 #    1920x1080 canvas; on a phone the usable canvas is much smaller, so the box
-#    is shrunk (never grown) to leave a margin, and its contents scroll.
+#    is shrunk (never grown) to leave a margin, and its contents scroll. Notches
+#    and home indicators are kept clear (see safe_insets).
+#  * Windows ease in and out. Panels close through close_panel(), which plays the
+#    exit before hiding them; is_closing() tells a panel it's on its way out.
 #  * A dimmed backdrop sits behind the open window; tapping it closes the
 #    window (the phone convention for "tap outside to dismiss").
 #  * The build bar and full windows are mutually exclusive.
 #  * UI scale. Phones get a bigger UI so text and buttons are readable and
 #    tappable; tablets a little bigger; desktops 1:1. Overridable in Settings.
 
-const MARGIN := 16.0
+const MARGIN := 14.0
+const MARGIN_TOP := 34.0   # the ribbon title rides above the frame
 
 # Full windows: opening one hides any other.
 const EXCLUSIVE: Array = [
@@ -23,6 +27,7 @@ const EXCLUSIVE: Array = [
 	"TavernMenuPanel", "MagicTowerPanel", "ForagePanel", "FishingPanel", "CaravanPanel",
 	"InventoryPanel", "RevenuePanel", "TradePortPanel", "GuildHallPanel", "FestivalPanel",
 	"NewsPanel", "KitchenPanel", "ReassignPanel", "CharacterProfilePanel", "BuildingInspector",
+	"InteriorPanel", "StallPanel", "AdventurePanel", "TripPanel",
 ]
 # Opening these from the inspector shouldn't close the inspector behind them.
 const KEEPS_INSPECTOR: Array = ["ReassignPanel", "CharacterProfilePanel", "TavernMenuPanel"]
@@ -33,6 +38,10 @@ const SCALE_PRESETS: Dictionary = {"small": 0.85, "normal": 1.0, "large": 1.2, "
 var _design_halves: Dictionary = {}   # Control -> Vector2 (half-size it was designed at)
 var _switching: bool = false
 var _scrim: ColorRect = null
+var _scrim_tween: Tween = null
+var _closing: Dictionary = {}         # panel -> Tween
+# Pretend safe-area insets (l, t, r, b in canvas units) for testing on desktop.
+var debug_insets: Vector4 = Vector4.ZERO
 # Panels with their own full-screen backdrop or scenery don't need the scrim.
 const NO_SCRIM: Array = ["BuildingInspector", "ForagePanel", "FishingPanel", "KitchenPanel", "WelcomeBackPanel"]
 
@@ -59,7 +68,53 @@ func apply_ui_scale() -> void:
 	get_tree().root.content_scale_factor = f
 	call_deferred("_refit_all")
 
+# Space to keep clear of notches, rounded corners and the home indicator, as
+# (left, top, right, bottom) in canvas units.
+func safe_insets() -> Vector4:
+	if debug_insets != Vector4.ZERO:
+		return debug_insets
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var screen := Vector2(DisplayServer.screen_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if screen.x <= 0.0 or safe.size.x <= 0.0:
+		return Vector4.ZERO
+	var k := get_tree().root.get_visible_rect().size / screen
+	return Vector4(maxf(0.0, safe.position.x) * k.x, maxf(0.0, safe.position.y) * k.y,
+		maxf(0.0, screen.x - safe.end.x) * k.x, maxf(0.0, screen.y - safe.end.y) * k.y)
+
+# Short canvases (phones) get tighter layouts.
+func is_compact() -> bool:
+	return get_tree().root.get_visible_rect().size.y < 860.0
+
 # ── panels ───────────────────────────────────────────────────────────────────
+
+func is_closing(panel: Control) -> bool:
+	return _closing.has(panel)
+
+func cancel_close(panel: Control) -> void:
+	if not _closing.has(panel):
+		return
+	(_closing[panel] as Tween).kill()
+	_closing.erase(panel)
+	panel.visible = false      # so opening again runs the full entrance
+
+func close_panel(panel: Control) -> void:
+	if not panel.visible or _closing.has(panel):
+		return
+	var box: Control = panel.get_node_or_null("Panel") as Control
+	if box == null or not panel.is_inside_tree():
+		panel.visible = false
+		return
+	var tw := box.create_tween().set_parallel(true)
+	_closing[panel] = tw
+	box.pivot_offset = box.size / 2.0
+	tw.tween_property(box, "scale", Vector2(0.95, 0.95), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(box, "modulate:a", 0.0, 0.11)
+	tw.chain().tween_callback(func():
+		_closing.erase(panel)
+		panel.visible = false)
+	_update_scrim()
 
 # Panels are the direct Control children of the main scene's CanvasLayer
 # (Node2D/CanvasLayer). Identified by structure, because current_scene isn't
@@ -70,6 +125,12 @@ func _on_node_added(node: Node) -> void:
 			and parent.get_parent() and parent.get_parent().name == "Node2D":
 		_register(node)
 
+# For windows that live elsewhere (the title screen's): same fit and entrance.
+func adopt(panel: Control) -> void:
+	panel.visibility_changed.connect(func(): if panel.visible: _fit(panel); _animate_in(panel))
+	panel.get_viewport().size_changed.connect(func(): if is_instance_valid(panel): _fit(panel))
+	_fit(panel)
+
 func _register(panel: Control) -> void:
 	if panel.name in EXCLUSIVE or panel.name == "BuildMenu":
 		panel.visibility_changed.connect(_on_panel_visibility.bind(panel))
@@ -79,6 +140,9 @@ func _register(panel: Control) -> void:
 func _on_panel_visibility(panel: Control) -> void:
 	if panel.get_parent() == null:
 		return
+	if not panel.visible and _closing.has(panel):   # hidden outright mid-exit
+		(_closing[panel] as Tween).kill()
+		_closing.erase(panel)
 	if _switching or not panel.visible:
 		call_deferred("_update_scrim")
 		return
@@ -109,15 +173,27 @@ func _update_scrim() -> void:
 	if _scrim == null or not is_instance_valid(_scrim):
 		_scrim = ColorRect.new()
 		_scrim.name = "Scrim"
-		_scrim.color = Color(0.08, 0.06, 0.04, 0.45)
+		_scrim.color = Color(0.07, 0.045, 0.025, 0.58)
+		_scrim.modulate.a = 0.0
+		_scrim.visible = false
 		_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_scrim.gui_input.connect(_on_scrim_input)
 		layer.add_child(_scrim)
 	var top: Control = null
 	for c in layer.get_children():
-		if c is Control and c.visible and c.name in EXCLUSIVE and not (c.name in NO_SCRIM):
+		if c is Control and c.visible and c.name in EXCLUSIVE and not (c.name in NO_SCRIM) and not _closing.has(c):
 			top = c
-	_scrim.visible = top != null
+	if _scrim_tween:
+		_scrim_tween.kill()
+	_scrim_tween = _scrim.create_tween()
+	if top == null:
+		_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_scrim_tween.tween_property(_scrim, "modulate:a", 0.0, 0.14)
+		_scrim_tween.tween_callback(func(): _scrim.visible = false)
+	else:
+		_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+		_scrim.visible = true
+		_scrim_tween.tween_property(_scrim, "modulate:a", 1.0, 0.16)
 	if top:
 		# Place the scrim immediately below `top`. When the scrim already sits
 		# before it, removing the scrim shifts `top` down one, so aim one lower.
@@ -129,7 +205,19 @@ func _update_scrim() -> void:
 func _on_scrim_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		SignalBus.close_all_panels.emit()
-		_scrim.visible = false
+
+func fit(panel: Control) -> void:
+	_fit(panel)
+
+# Is a full window (or a trip) up, hiding the town?
+func window_open() -> bool:
+	var scene := get_tree().current_scene
+	var layer := scene.get_node_or_null("CanvasLayer") if scene else null
+	if layer:
+		for c in layer.get_children():
+			if (c is KitPanel or c is KitTrip) and c.visible and not _closing.has(c):
+				return true
+	return false
 
 # Shrinks a panel's centred "Panel" box (or the panel itself, for side panels
 # like the inspector) so it fits the visible canvas.
@@ -142,24 +230,30 @@ func _fit(panel: Control) -> void:
 	if not _design_halves.has(box):
 		_design_halves[box] = Vector2((box.offset_right - box.offset_left) / 2.0, (box.offset_bottom - box.offset_top) / 2.0)
 	var want: Vector2 = _design_halves[box]
+	if box is KitWindow and box.hug_height > 0.0:
+		want.y = clampf(box.hug_height / 2.0, want.y * 0.5, want.y)
 	var vp := panel.get_viewport_rect().size
-	var half := Vector2(minf(want.x, vp.x / 2.0 - MARGIN), minf(want.y, vp.y / 2.0 - MARGIN))
-	box.offset_left = -half.x
-	box.offset_right = half.x
-	box.offset_top = -half.y
-	box.offset_bottom = half.y
+	var ins := safe_insets()
+	var room := Rect2(ins.x + MARGIN, maxf(ins.y, 0.0) + MARGIN_TOP,
+		vp.x - ins.x - ins.z - MARGIN * 2.0, vp.y - ins.y - ins.w - MARGIN_TOP - MARGIN)
+	var half := Vector2(minf(want.x, room.size.x / 2.0), minf(want.y, room.size.y / 2.0))
+	var shift := room.get_center() - vp / 2.0
+	box.offset_left = shift.x - half.x
+	box.offset_right = shift.x + half.x
+	box.offset_top = shift.y - half.y
+	box.offset_bottom = shift.y + half.y
 
-# Windows ease in: a quick fade with a slight grow, from the middle.
+# Windows ease in: a quick fade with a slight overshoot, from the middle.
 func _animate_in(panel: Control) -> void:
 	var box: Control = panel.get_node_or_null("Panel") as Control
-	if box == null or panel.name == "BuildMenu":
-		return
+	if box == null or panel.name in ["BuildMenu", "BuildingInspector"]:
+		return   # those slide in by themselves
 	box.pivot_offset = box.size / 2.0
-	box.scale = Vector2(0.94, 0.94)
+	box.scale = Vector2(0.92, 0.92)
 	box.modulate.a = 0.0
 	var tw := box.create_tween().set_parallel(true)
-	tw.tween_property(box, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(box, "modulate:a", 1.0, 0.12)
+	tw.tween_property(box, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(box, "modulate:a", 1.0, 0.13)
 
 func _refit_all() -> void:
 	var scene := get_tree().current_scene

@@ -9,6 +9,10 @@ const FIRST_NEW_MAP_VERSION = 20
 
 var active_slot: int = 1
 var pending_new_game: bool = false
+# The title screen shows once per launch; nothing is saved while it is up (the
+# town behind it may be one nobody has chosen to found yet).
+var title_seen: bool = false
+var at_title: bool = false
 
 signal game_loaded()
 signal saved(slot: int, is_autosave: bool)
@@ -33,6 +37,7 @@ func _ready() -> void:
 	load_settings()
 	active_slot = int(settings.get("last_slot", 1))
 	_migrate_legacy_save()
+	_set_aside_old_maps()
 	apply_resolution()
 
 # ── Slot paths ─────────────────────────────────────────────────────────────────
@@ -114,6 +119,8 @@ func set_slot_name(slot: int, name: String) -> void:
 # ── Save / Load / Delete ───────────────────────────────────────────────────────
 
 func save(slot: int = -1, is_autosave: bool = false) -> void:
+	if at_title:
+		return
 	var s = slot if slot > 0 else active_slot
 	settings["last_slot"] = s
 	save_settings()
@@ -200,6 +207,31 @@ func _capture_camera() -> Dictionary:
 		return {}
 	return {"x": cam.position.x, "y": cam.position.y, "zoom": cam.zoom.x}
 
+# Towns from before the current map can't be played on it. They are renamed, never
+# deleted, and all of them at launch, so no slot can be founded over one.
+func _set_aside_old_maps() -> void:
+	for slot in range(1, SLOT_COUNT + 1):
+		if not has_save(slot):
+			continue
+		var data = _read_save(get_slot_path(slot))
+		if data == null:
+			data = _read_save(get_slot_path(slot) + ".bak")
+		if data != null and int(data.get("version", 1)) < FIRST_NEW_MAP_VERSION:
+			_set_aside(slot, int(data.get("version", 1)))
+			if slot == active_slot:
+				rejected_old_save = true
+
+func _set_aside(slot: int, version: int) -> void:
+	var path := get_slot_path(slot)
+	var aside: String = path + ".old-map-v%d" % version
+	while FileAccess.file_exists(aside) or FileAccess.file_exists(aside + ".bak"):
+		aside += "-again"
+	if FileAccess.file_exists(path):
+		DirAccess.rename_absolute(path, aside)
+	if FileAccess.file_exists(path + ".bak"):
+		DirAccess.rename_absolute(path + ".bak", aside + ".bak")
+	push_warning("[SaveManager] Slot %d is from the old map (v%d); kept as %s." % [slot, version, aside])
+
 func load_game(slot: int = -1) -> bool:
 	var s = slot if slot > 0 else active_slot
 	var path = get_slot_path(s)
@@ -217,14 +249,7 @@ func load_game(slot: int = -1) -> bool:
 		call_deferred("_notify_restored_from_backup")
 	var version = int(data.get("version", 1))
 	if version < FIRST_NEW_MAP_VERSION:
-		var aside: String = path + ".old-map-v%d" % version
-		while FileAccess.file_exists(aside) or FileAccess.file_exists(aside + ".bak"):
-			aside += "-again"
-		if FileAccess.file_exists(path):
-			DirAccess.rename_absolute(path, aside)
-		if FileAccess.file_exists(path + ".bak"):
-			DirAccess.rename_absolute(path + ".bak", aside + ".bak")
-		push_warning("[SaveManager] Slot %d is from the old map (v%d); kept as %s." % [s, version, aside])
+		_set_aside(s, version)
 		rejected_old_save = true
 		return false
 	last_save_timestamp = int(data.get("timestamp", 0))

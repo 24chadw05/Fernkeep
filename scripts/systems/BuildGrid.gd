@@ -40,6 +40,7 @@ var _road_painting: bool = false  # true while left mouse held in road mode
 
 # Road erase state
 var is_road_erase_mode: bool = false
+var is_clear_mode: bool = false   # erase mode, but felling woodland instead
 var _road_erasing: bool = false  # true while left mouse held in erase mode
 
 # Colours
@@ -346,16 +347,27 @@ func start_road_erase_mode() -> void:
 	SignalBus.build_mode_active = true
 	SignalBus.road_mode_started.emit()
 	queue_redraw()
-	SignalBus.show_notification.emit("Click and drag to erase roads  •  Right-click to cancel")
+	if not is_clear_mode:
+		SignalBus.show_notification.emit("Click and drag to erase roads  •  Right-click to cancel")
+
+func start_clear_mode() -> void:
+	is_clear_mode = true
+	start_road_erase_mode()
 
 func cancel_road_erase_mode() -> void:
 	is_road_erase_mode          = false
+	is_clear_mode               = false
 	_road_erasing               = false
 	SignalBus.build_mode_active = false
 	SignalBus.road_mode_ended.emit()
 	queue_redraw()
 
 func _erase_road_at_hover() -> void:
+	if is_clear_mode:
+		if MapManager.can_clear(hover_cell) and not MapManager.clear_grove(hover_cell) and Time.get_ticks_msec() - _last_road_warn > 1200:
+			_last_road_warn = Time.get_ticks_msec()
+			SignalBus.show_notification_timed.emit("Felling a patch of wood costs %d gold." % int(MapManager.CLEAR_GOLD), 1.5)
+		return
 	if hover_cell == MapLayout.ENTRANCE:
 		return   # the town's road network is rooted at the entrance — keep it
 	if RoadManager and RoadManager.is_road(hover_cell):

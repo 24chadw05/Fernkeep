@@ -1,112 +1,79 @@
 extends Control
 
+# The side panel for a building: how it's doing, who works or lives there, and
+# what it could become. Upgrade and Sell stay put at the bottom; the rest scrolls.
+
+const WIDTH := 540.0
+
 var current_building: PlacedBuilding = null
 
-@onready var title_label: Label = $Panel/Title
-@onready var close_button: Button = $Panel/CloseButton
-@onready var name_label: Label = $Panel/Scroll/VBox/NameLabel
-@onready var tier_label: Label = $Panel/Scroll/VBox/TierLabel
-@onready var income_label: Label = $Panel/Scroll/VBox/IncomeLabel
-@onready var staff_label: Label = $Panel/Scroll/VBox/StaffLabel
-@onready var upgrade_cost_label: Label = $Panel/Scroll/VBox/UpgradeSection/UpgradeCostLabel
-@onready var upgrade_button: Button = $Panel/Scroll/VBox/UpgradeSection/UpgradeButton
-@onready var staff_list: VBoxContainer = $Panel/Scroll/VBox/StaffSection/StaffList
-@onready var sell_button: Button = $Panel/Scroll/VBox/SellButton
-
-# Which employee's Move options are expanded (one at a time)
-var _expanded_npc_id: String = ""
-
-var property_value_label: Label = null
-var daily_income_label: Label = null
-var road_warning: Label = null
-var production_label: Label = null
-var popularity_label: Label = null
-var residents_section: VBoxContainer = null
-var menu_button: Button = null
-var spec_section: VBoxContainer = null
-
 var _popup: ConfirmPopup = null
+var _box: Control
+var _head: HBoxContainer
+var _list: VBoxContainer
+var _scroll: ScrollContainer
+var _footer: HBoxContainer
+var _hiring := false
+var _tween: Tween
 
 func _ready() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	SignalBus.open_building_inspector.connect(show_building)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
-	upgrade_button.pressed.connect(_show_upgrade_popup)
-	sell_button.pressed.connect(_on_sell)
+	SignalBus.close_all_panels.connect(_close)
+	CitizenManager.citizen_assigned.connect(func(_n, _b): _refresh_if_visible())
+	CitizenManager.housing_updated.connect(_refresh_if_visible)
+	BuildingManager.building_upgraded.connect(func(_b): _refresh_if_visible())
+	EconomyManager.gold_changed.connect(func(_g): if visible: _build_footer())
+	get_viewport().size_changed.connect(_place)
+
+	_box = Control.new()
+	_box.name = "Panel"
+	_box.anchor_left = 1.0
+	_box.anchor_right = 1.0
+	_box.anchor_bottom = 1.0
+	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_box)
+	var frame := Panel.new()
+	frame.theme_type_variation = "WindowSmall"
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(frame)
+	var col := UIKit.vbox(8)
+	var m := UIKit.margin(col, 24, 26, 20, 24)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_box.add_child(m)
+	_head = UIKit.hbox(14)
+	col.add_child(_head)
+	_list = UIKit.scroll_list(col, 10)
+	_scroll = _list.get_parent().get_parent()
+	_footer = UIKit.hbox(10)
+	col.add_child(_footer)
+	var x := UIKit.close_button(_close, 66)
+	x.anchor_left = 1.0; x.anchor_right = 1.0
+	x.offset_left = -62; x.offset_right = 4; x.offset_top = -4; x.offset_bottom = 62
+	_box.add_child(x)
 
 	_popup = ConfirmPopup.new()
 	add_child(_popup)
-	CitizenManager.connect("citizen_assigned", func(_n, _b): _refresh_if_visible())
-	CitizenManager.connect("housing_updated", _refresh_if_visible)
+	_place()
 
-	var vbox = $Panel/Scroll/VBox
+func _place() -> void:
+	var ins: Vector4 = UIManager.safe_insets()
+	_box.offset_right = -10.0 - ins.z
+	_box.offset_left = _box.offset_right - WIDTH
+	# On phones the panel takes the full height; otherwise it hangs below the HUD.
+	_box.offset_top = ins.y + (10.0 if UIManager.is_compact() else 104.0)
+	_box.offset_bottom = -10.0 - ins.w * 0.5
 
-	# Property value — shown for all buildings
-	property_value_label = Label.new()
-	property_value_label.add_theme_font_size_override("font_size", 28)
-	property_value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	property_value_label.add_theme_color_override("font_color", Color(0.41, 0.35, 0.1))
-	vbox.add_child(property_value_label)
-	vbox.move_child(property_value_label, income_label.get_index() + 1)
-
-	# Daily income summary — shown for all buildings
-	daily_income_label = Label.new()
-	daily_income_label.add_theme_font_size_override("font_size", 28)
-	daily_income_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	daily_income_label.add_theme_color_override("font_color", Color(0.21, 0.43, 0.21))
-	vbox.add_child(daily_income_label)
-	vbox.move_child(daily_income_label, property_value_label.get_index() + 1)
-
-	# Resource production — shown for producers (mining, logging, farm)
-	production_label = Label.new()
-	production_label.add_theme_font_size_override("font_size", 26)
-	production_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	production_label.add_theme_color_override("font_color", Color(0.22, 0.4, 0.2))
-	vbox.add_child(production_label)
-	vbox.move_child(production_label, daily_income_label.get_index() + 1)
-
-	# Popularity score — shown for non-house buildings
-	popularity_label = Label.new()
-	popularity_label.add_theme_font_size_override("font_size", 28)
-	popularity_label.add_theme_color_override("font_color", Color(0.23, 0.26, 0.39))
-	vbox.add_child(popularity_label)
-	vbox.move_child(popularity_label, daily_income_label.get_index() + 1)
-
-	# A building with no road at its door still works, but everyone who comes
-	# and goes trudges across the grass — say so, and what to do about it.
-	road_warning = Label.new()
-	road_warning.add_theme_font_size_override("font_size", 24)
-	road_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	road_warning.add_theme_color_override("font_color", Color(0.62, 0.38, 0.08))
-	road_warning.text = "No road to the door. People walking here cross the grass, which makes commuters unhappy and wears a dirt path. Build a road to it."
-	road_warning.visible = false
-	vbox.add_child(road_warning)
-	vbox.move_child(road_warning, tier_label.get_index() + 1)
-
-	# Residents section — shown for house buildings
-	residents_section = VBoxContainer.new()
-	residents_section.visible = false
-	vbox.add_child(residents_section)
-
-	# Menu management — shown for taverns only
-	menu_button = Button.new()
-	menu_button.text = "Manage Menu"
-	menu_button.add_theme_font_size_override("font_size", 28)
-	menu_button.custom_minimum_size = Vector2(0, 64)
-	menu_button.visible = false
-	menu_button.pressed.connect(func():
-		if current_building:
-			SignalBus.open_tavern_menu.emit(current_building)
-	)
-	vbox.add_child(menu_button)
-
-	# Tier-3 tavern specialization — filled in per building
-	spec_section = VBoxContainer.new()
-	spec_section.add_theme_constant_override("separation", 6)
-	spec_section.visible = false
-	vbox.add_child(spec_section)
-	vbox.move_child(spec_section, menu_button.get_index())
+func _close() -> void:
+	if not visible:
+		return
+	if _tween:
+		_tween.kill()
+	_tween = create_tween()
+	_tween.tween_property(self, "position:x", WIDTH + 140.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_callback(func(): visible = false; position.x = 0.0)
 
 func _refresh_if_visible() -> void:
 	if visible and current_building:
@@ -114,573 +81,318 @@ func _refresh_if_visible() -> void:
 
 func show_building(building: PlacedBuilding) -> void:
 	if current_building != building:
-		_expanded_npc_id = ""
+		_hiring = false
 	current_building = building
 	_populate(building)
+	_scroll.scroll_vertical = 0
+	if _tween:
+		_tween.kill()
+	if not visible:
+		position.x = WIDTH + 140.0
 	visible = true
+	_tween = create_tween()
+	_tween.tween_property(self, "position:x", 0.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-func _populate(building: PlacedBuilding) -> void:
-	var is_house = building.building_id == "house"
+# ── contents ─────────────────────────────────────────────────────────────────
 
-	name_label.text = building.get_display_name()
-	tier_label.text = "Tier %d  •  Level %d" % [building.tier, building.level]
-	tier_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if building.is_broken():
-		tier_label.text = "Run down — repair it to open for trade"
-	road_warning.visible = building.building_id != "trade_port" \
-		and DataManager.get_building(building.building_id).get("category", "") != "decor" \
-		and not MapManager.has_road_access(building)
-	# The coastal Trade Port belongs to the map: it can't be sold (or rebuilt).
-	sell_button.visible = building.building_id != "trade_port"
+func _populate(b: PlacedBuilding) -> void:
+	var decor: bool = b.get_data().get("category", "") == "decor"
+	var keep := _scroll.scroll_vertical
+	UIKit.clear(_head)
+	UIKit.clear(_list)
 
-	var base_income = building.get_income_per_minute()
-	var productivity = BuildingManager.get_productivity(building)
-	if building.get_staff_slots() > 0:
-		income_label.text = "Income: %.1f g/day  (%.0f%% productivity)" % [
-			base_income * productivity, productivity * 100.0
-		]
+	_head.add_child(UIKit.thumb_box(UIKit.building_thumb(b.building_id, b.sprite_path), Vector2(124, 104), b.is_broken()))
+	var title := UIKit.vbox(2, BoxContainer.ALIGNMENT_CENTER)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var n := UIKit.label(b.get_display_name(), "H1", null, true)
+	n.add_theme_font_size_override("font_size", 27)
+	n.max_lines_visible = 2
+	title.add_child(n)
+	if b.is_broken():
+		title.add_child(UIKit.label("In ruins", "Small", UIKit.RED))
+	elif not decor:
+		title.add_child(KitBuilding.pips(b))
+	_head.add_child(title)
+	_head.add_child(UIKit.spacer(34, 1))
+
+	if b.is_broken():
+		_list.add_child(UIKit.note("Run down and shut. Repair it and it will open for trade.", "amber", "warn"))
+	elif not decor and b.building_id != "trade_port" and not MapManager.has_road_access(b):
+		_list.add_child(UIKit.note("No road to the door. People cross the grass to get here, and commuters hate it.", "amber", "warn"))
+	var about := str(b.get_data().get("description", ""))
+	if decor and about != "":
+		_list.add_child(UIKit.label(about, "Body", null, true))
+
+	if not decor and not b.is_broken():
+		_build_stats(b)
+		_build_inside(b)
+		_build_tavern(b)
+		_build_production(b)
+		if b.building_id == "house":
+			_build_residents(b)
+		elif b.get_staff_slots() > 0:
+			_build_staff(b)
+	_build_footer()
+	UIKit.touch_scroll(_list)
+	if keep > 0:
+		await get_tree().process_frame
+		_scroll.scroll_vertical = keep
+
+func _build_stats(b: PlacedBuilding) -> void:
+	var g := UIKit.grid(2, 10, 8)
+	_list.add_child(g)
+	var daily := _calc_daily_income(b)
+	var tip := "After wages" if b.building_id != "house" else "Rent and tax included"
+	g.add_child(_tile("gold", UIKit.signed(daily), "a day, all told", UIKit.GREEN if daily >= 0.0 else UIKit.RED, tip))
+	if b.get_staff_slots() > 0:
+		var prod := BuildingManager.get_productivity(b)
+		g.add_child(_tile("job", "%d%%" % roundi(prod * 100.0), "productivity", UIKit.score_color(prod * 70.0),
+			"Fuller and happier staff earn more. Base income is %s a day." % UIKit.amount(b.get_income_per_minute())))
 	else:
-		income_label.text = "Passive income: %.1f gold / day" % base_income
-
-	# Property value
-	property_value_label.text = "Property value:  %.0f gold" % _calc_property_value(building)
-
-	# Daily income
-	var daily = _calc_daily_income(building)
-	daily_income_label.text = "Daily income:  %.0f gold" % daily
-
-	# Resource production breakdown (mining/logging/farm)
-	_populate_production(building)
-
-	# Popularity (businesses only)
-	popularity_label.visible = not is_house
-	if not is_house:
-		var pop = _calc_popularity(building)
-		var pop_color = _score_color(pop)
-		popularity_label.text = "Popularity:  %.0f / 100" % pop
-		popularity_label.add_theme_color_override("font_color", pop_color)
-
-	# Staff section — hide for houses
-	staff_label.visible = not is_house
-	$Panel/Scroll/VBox/StaffSection.visible = not is_house
-
-	# Tavern menu management
-	menu_button.visible = building.building_id == "tavern"
-	if menu_button.visible:
-		menu_button.text = "Manage Menu  (%d/%d dishes)" % [building.menu.size(), building.get_menu_slots()]
-	_populate_specialization(building)
-
-	if not is_house:
-		var slots = building.get_staff_slots()
-		var filled = building.assigned_staff.size()
-		staff_label.text = "Employees:  %d / %d" % [filled, slots]
-		_populate_staff(building)
-
-	# Upgrade section
-	var upgrade_cost = building.get_upgrade_cost()
-	if upgrade_cost < 0:
-		upgrade_cost_label.text = "Max tier reached"
-		upgrade_button.disabled = true
+		g.add_child(_tile("house", "%d/%d" % [b.assigned_residents.size(), b.get_housing_capacity()], "beds taken") if b.building_id == "house"
+			else _tile("gold", UIKit.amount(b.get_income_per_minute()), "passive income"))
+	g.add_child(_tile("chest", UIKit.num(_calc_property_value(b)), "worth"))
+	if b.building_id != "house":
+		var pop := _calc_popularity(b)
+		g.add_child(_tile("reputation", str(roundi(pop)), "popularity", UIKit.score_color(pop)))
 	else:
-		var next_level = building.level + 1
-		var next_tier = building.tier
-		if next_level > 3:
-			next_level = 1
-			next_tier += 1
-		upgrade_cost_label.text = "Upgrade to T%dL%d:  %.0f gold" % [next_tier, next_level, upgrade_cost]
-		upgrade_button.disabled = not EconomyManager.can_afford(upgrade_cost)
-	upgrade_button.text = "Repair" if building.is_broken() else "Upgrade"
-	if building.is_broken() and upgrade_cost >= 0:
-		var rc: Dictionary = DataManager.get_building_level_data(building.building_id, 1, 1).get("resource_cost", {})
-		var parts: Array = ["%.0f gold" % upgrade_cost]
-		for r in rc:
-			parts.append("%d %s" % [int(rc[r]), ResourceManager.get_item_label(r)])
-		upgrade_cost_label.text = "Repair:  " + "  +  ".join(PackedStringArray(parts))
+		var rent := 0.0
+		for id in b.assigned_residents:
+			var npc = CitizenManager.get_citizen_by_id(id)
+			if npc:
+				rent += npc.daily_payment
+		g.add_child(_tile("wage", UIKit.amount(rent), "rent a day", UIKit.GOLD))
 
-	_populate_residents(building)
+func _tile(icon: String, value: String, caption: String, color: Color = UIKit.INK, tip: String = "") -> PanelContainer:
+	var t := UIKit.stat(icon, value, caption, color)
+	t.tooltip_text = tip
+	var v: Label = t.get_meta("value")
+	v.add_theme_font_size_override("font_size", 25)
+	(t.get_child(0).get_child(0) as Control).custom_minimum_size = Vector2(38, 38)
+	return t
 
-# Tier-3 branch UI: a maxed tavern picks Grand Tavern or a cuisine restaurant
-func _populate_specialization(building: PlacedBuilding) -> void:
-	for child in spec_section.get_children():
-		child.queue_free()
-	spec_section.visible = false
-	if building.building_id != "tavern":
+func _build_production(b: PlacedBuilding) -> void:
+	var production: Dictionary = b.get_level_data().get("resource_production", {})
+	if production.is_empty():
 		return
-
-	if building.specialization != "":
-		spec_section.visible = true
-		var done_lbl := Label.new()
-		done_lbl.text = "✦ %s" % building.get_spec_info().get("blurb", "Specialized.")
-		done_lbl.add_theme_font_size_override("font_size", 24)
-		done_lbl.add_theme_color_override("font_color", Color(0.41, 0.35, 0.16))
-		done_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		spec_section.add_child(done_lbl)
+	var staff := b.assigned_staff.size()
+	_list.add_child(UIKit.section("Brings in each day"))
+	if staff == 0:
+		_list.add_child(UIKit.note("Standing idle. Hire someone and it will start producing.", "amber", "warn"))
 		return
+	var card := UIKit.card()
+	var col := UIKit.vbox(6)
+	card.add_child(col)
+	var mult := BuildingManager.get_yield_multiplier(b)
+	for res_id in production:
+		var per_day := float(production[res_id]) * staff * mult
+		var row := UIKit.hbox(12)
+		row.add_child(UIKit.item_slot(res_id, -1, 54))
+		var l := UIKit.label(ResourceManager.get_item_label(res_id), "Strong")
+		row.add_child(UIKit.ellipsis(l))
+		row.add_child(UIKit.label("+" + UIKit.amount(per_day), "Num", UIKit.GREEN))
+		row.add_child(UIKit.price(per_day * MarketManager.get_current_value(res_id), true, "≈ "))
+		col.add_child(row)
+	_list.add_child(card)
 
-	if not building.can_specialize():
+# ── through the door ─────────────────────────────────────────────────────────
+
+func _build_inside(b: PlacedBuilding) -> void:
+	if InteriorManager.get_room(b).is_empty():
 		return
+	if InteriorManager.can_enter(b):
+		var total := InteriorManager.get_items(b).size()
+		_list.add_child(UIKit.button("Step inside · %d of %d furnished" % [b.furnishings.size(), total], "gold",
+			func(): SignalBus.open_interior.emit(b), "home", Vector2(0, 74)))
+	else:
+		_list.add_child(UIKit.note("Upgrade it once and you can step inside and furnish it.", "plain", "lock"))
 
-	spec_section.visible = true
-	var header := Label.new()
-	header.text = "SPECIALIZE — %.0fg, permanent" % BuildingManager.SPECIALIZE_COST
-	header.add_theme_font_size_override("font_size", 26)
-	header.add_theme_color_override("font_color", Color(0.41, 0.35, 0.16))
-	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spec_section.add_child(header)
+# ── tavern extras ────────────────────────────────────────────────────────────
 
-	for spec_id in PlacedBuilding.SPECIALIZATIONS:
-		var info: Dictionary = PlacedBuilding.SPECIALIZATIONS[spec_id]
-		var btn := Button.new()
-		btn.text = info["label"]
-		btn.custom_minimum_size = Vector2(0, 60)
-		btn.add_theme_font_size_override("font_size", 26)
-		btn.tooltip_text = info["blurb"]
-		btn.pressed.connect(_confirm_specialize.bind(spec_id))
-		spec_section.add_child(btn)
+func _build_tavern(b: PlacedBuilding) -> void:
+	if b.building_id != "tavern":
+		return
+	var menu := UIKit.button("Menu · %d of %d dishes" % [b.menu.size(), b.get_menu_slots()], "gold",
+		func(): SignalBus.open_tavern_menu.emit(current_building), "food", Vector2(0, 74))
+	_list.add_child(menu)
+	_list.add_child(UIKit.button("Notice board", "blue", func(): SignalBus.open_adventure_panel.emit(), "quests", Vector2(0, 74)))
+	if b.specialization != "":
+		_list.add_child(UIKit.note(UIKit.clean(str(b.get_spec_info().get("blurb", "Specialised."))), "violet", "star"))
+	elif b.can_specialize():
+		_list.add_child(UIKit.section("Choose a speciality"))
+		_list.add_child(UIKit.label("A one-time choice for a tavern at its peak. It costs %s gold and can't be undone." % UIKit.num(BuildingManager.SPECIALIZE_COST), "Small", null, true))
+		for spec_id in PlacedBuilding.SPECIALIZATIONS:
+			var btn := UIKit.button(str(PlacedBuilding.SPECIALIZATIONS[spec_id]["label"]), "violet", _confirm_specialize.bind(spec_id), "", Vector2(0, 68))
+			_list.add_child(btn)
 
 func _confirm_specialize(spec_id: String) -> void:
 	if not current_building:
 		return
 	var info: Dictionary = PlacedBuilding.SPECIALIZATIONS[spec_id]
-	var rows: Array = [
-		{"type": "cost", "text": "Cost:  %.0f gold" % BuildingManager.SPECIALIZE_COST},
-		{"type": "header", "text": "WHAT YOU GET"},
-		{"type": "note", "text": info["blurb"]},
-		{"type": "note", "text": "This choice is permanent — this tavern becomes the %s." % info["label"]},
-	]
-	_popup.open(
-		"Specialize  —  %s" % info["label"],
-		rows,
-		"Open the %s" % info["label"],
-		func():
-			if BuildingManager.specialize_tavern(current_building, spec_id):
-				_populate(current_building)
-	)
+	_popup.open("Open the %s" % info["label"], [
+		{"type": "unlock", "text": info["blurb"]},
+		{"type": "warn", "text": "This choice is permanent."},
+		{"type": "cost", "cost": {"gold": BuildingManager.SPECIALIZE_COST}},
+	], "Open it", func():
+		if BuildingManager.specialize_tavern(current_building, spec_id):
+			_populate(current_building))
 
-func _populate_staff(building: PlacedBuilding) -> void:
-	for child in staff_list.get_children():
-		child.queue_free()
+# ── people ───────────────────────────────────────────────────────────────────
 
-	if building.assigned_staff.is_empty():
-		var lbl = Label.new()
-		lbl.text = "No employees assigned."
-		lbl.add_theme_font_size_override("font_size", 28)
-		lbl.add_theme_color_override("font_color", Color(0.4, 0.29, 0.18))
-		staff_list.add_child(lbl)
+func _build_staff(b: PlacedBuilding) -> void:
+	_list.add_child(UIKit.section("Staff", "%d of %d" % [b.assigned_staff.size(), b.get_staff_slots()]))
+	for npc_id in b.assigned_staff:
+		var npc = CitizenManager.get_citizen_by_id(npc_id)
+		if npc:
+			_list.add_child(_employee_card(npc))
+	var open := b.get_staff_slots() - b.assigned_staff.size()
+	if open <= 0:
 		return
+	var idle: Array = CitizenManager.get_unassigned_citizens()
+	if not _hiring:
+		var btn := UIKit.button("Hire · %s open" % UIKit.plural(open, "job"), "green", func(): _hiring = true; _populate(current_building), "plus", Vector2(0, 72))
+		_list.add_child(btn)
+		return
+	if idle.is_empty():
+		_list.add_child(UIKit.note("Everyone in town already has work. Welcome more travellers at the gates, or move someone from another job.", "plain"))
+		return
+	_list.add_child(UIKit.section("Looking for work"))
+	idle.sort_custom(func(x, y): return KitPeople.fit(x, b) > KitPeople.fit(y, b))
+	for npc in idle:
+		var card := UIKit.card()
+		var row := UIKit.hbox(10)
+		card.add_child(row)
+		row.add_child(UIKit.portrait_frame(npc, 64))
+		var col := UIKit.vbox(4, BoxContainer.ALIGNMENT_CENTER)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(UIKit.ellipsis(UIKit.label(npc.get_full_name(), "Strong")))
+		var chips := UIKit.flow(6, 4)
+		chips.add_child(KitPeople.fit_chip(KitPeople.fit(npc, b)))
+		col.add_child(chips)
+		row.add_child(col)
+		row.add_child(_info_button(npc))
+		row.add_child(UIKit.button("Hire", "green", func():
+			_hiring = CitizenManager.get_unassigned_citizens().size() > 1 and b.get_staff_slots() - b.assigned_staff.size() > 1
+			CitizenManager.assign_to_building(npc.id, b.id)
+			_refresh_if_visible(), "", Vector2(100, 66)))
+		_list.add_child(card)
 
-	for npc_id in building.assigned_staff:
+func _employee_card(npc: NPC) -> PanelContainer:
+	npc.calculate_happiness()
+	var card := UIKit.card()
+	var box := UIKit.vbox(8)
+	card.add_child(box)
+	var top := UIKit.hbox(12)
+	box.add_child(top)
+	top.add_child(UIKit.portrait_frame(npc, 72))
+	var col := UIKit.vbox(5, BoxContainer.ALIGNMENT_CENTER)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UIKit.ellipsis(UIKit.label(npc.get_full_name(), "Strong")))
+	var chips := UIKit.flow(6, 5)
+	chips.add_child(UIKit.chip("mood", "%d%%" % roundi(npc.happiness), UIKit.score_tone(npc.happiness), "Happiness"))
+	chips.add_child(UIKit.chip("wage", UIKit.amount(npc.daily_wage), "gold", "Wage a day"))
+	chips.add_child(KitPeople.fit_chip(npc.job_fit_bonus))
+	col.add_child(chips)
+	top.add_child(col)
+	top.add_child(_info_button(npc))
+	var acts := UIKit.hbox(8)
+	box.add_child(acts)
+	var up := UIKit.button("Raise", "gold", _show_raise_popup.bind(npc.id), "", Vector2(0, 62))
+	up.disabled = npc.daily_wage >= npc.base_daily_wage * 2.5
+	if up.disabled:
+		up.tooltip_text = "Already earning the most this job can pay"
+	acts.add_child(UIKit.expand(up))
+	acts.add_child(UIKit.expand(UIKit.button("Move", "paper", func(): _on_reassign(npc.id), "", Vector2(0, 62))))
+	acts.add_child(UIKit.expand(UIKit.button("Dismiss", "paper", func(): _on_fire(npc.id), "", Vector2(0, 62))))
+	return card
+
+# Opens the citizen's full profile.
+func _info_button(npc: NPC) -> Button:
+	var b := UIKit.disc_button(UIKit.glyph("info"), "paper", func(): SignalBus.open_character_profile.emit(npc), 58, 0.42)
+	(b.get_child(0) as Control).modulate = UIKit.MUTED
+	b.tooltip_text = "About %s" % npc.get_full_name()
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return b
+
+func _build_residents(b: PlacedBuilding) -> void:
+	_list.add_child(UIKit.section("Living here", "%d of %d" % [b.assigned_residents.size(), b.get_housing_capacity()]))
+	if b.assigned_residents.is_empty():
+		_list.add_child(UIKit.note("Empty for now. Welcome a traveller at the gates and they'll move in.", "plain"))
+	for npc_id in b.assigned_residents:
 		var npc = CitizenManager.get_citizen_by_id(npc_id)
 		if not npc:
 			continue
-		staff_list.add_child(_make_employee_card(npc, building))
-
-# One employee: name + Move button, a salary/happiness/fit line, a +Raise,
-# and (when Move is toggled) the Fire / Reassign options expanded to the right.
-func _make_employee_card(npc: NPC, building: PlacedBuilding) -> PanelContainer:
-	var card := PanelContainer.new()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	card.add_child(box)
-
-	# Row 1: name + Move
-	var top := HBoxContainer.new()
-	top.add_child(_make_info_button(npc))
-
-	var name_lbl := Label.new()
-	name_lbl.text = npc.get_full_name()
-	name_lbl.add_theme_font_size_override("font_size", 30)
-	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(name_lbl)
-
-	var move_btn := Button.new()
-	move_btn.text = "Move ◂" if _expanded_npc_id == npc.id else "Move ▸"
-	move_btn.custom_minimum_size = Vector2(150, 58)
-	move_btn.add_theme_font_size_override("font_size", 26)
-	move_btn.pressed.connect(func(): _toggle_move(npc.id))
-	top.add_child(move_btn)
-	box.add_child(top)
-
-	# Row 2: salary • happiness • fit — flows onto a second line in the narrow panel
-	var stats := HFlowContainer.new()
-	stats.add_theme_constant_override("h_separation", 16)
-	stats.add_theme_constant_override("v_separation", 2)
-
-	var wage_lbl := Label.new()
-	wage_lbl.text = "%.0fg/day" % npc.daily_wage
-	wage_lbl.add_theme_font_size_override("font_size", 26)
-	wage_lbl.add_theme_color_override("font_color", Color(0.46, 0.35, 0.16))
-	stats.add_child(wage_lbl)
-
-	npc.calculate_happiness()
-	var happiness_lbl := Label.new()
-	happiness_lbl.text = "%.0f%% happy" % npc.happiness
-	happiness_lbl.add_theme_font_size_override("font_size", 26)
-	happiness_lbl.add_theme_color_override("font_color", _score_color(npc.happiness))
-	stats.add_child(happiness_lbl)
-
-	var fit_lbl := Label.new()
-	fit_lbl.text = _fit_text(npc)
-	fit_lbl.add_theme_font_size_override("font_size", 26)
-	fit_lbl.add_theme_color_override("font_color", _fit_color(npc))
-	stats.add_child(fit_lbl)
-	box.add_child(stats)
-
-	# Row 3: +Raise on its own line (big text needs the room)
-	var raise_btn := Button.new()
-	raise_btn.text = "+Raise"
-	raise_btn.custom_minimum_size = Vector2(150, 52)
-	raise_btn.add_theme_font_size_override("font_size", 24)
-	raise_btn.disabled = npc.daily_wage >= npc.base_daily_wage * 2.5
-	raise_btn.pressed.connect(_show_raise_popup.bind(npc.id))
-	var raise_row := HBoxContainer.new()
-	raise_row.alignment = BoxContainer.ALIGNMENT_END
-	raise_row.add_child(raise_btn)
-	box.add_child(raise_row)
-
-	# Expanded Move options — flows to a second line if the panel is too narrow
-	if _expanded_npc_id == npc.id:
-		var options := HFlowContainer.new()
-		options.add_theme_constant_override("h_separation", 12)
-		options.add_theme_constant_override("v_separation", 8)
-		options.alignment = FlowContainer.ALIGNMENT_END
-
-		var fire_btn := Button.new()
-		fire_btn.text = "Fire"
-		fire_btn.custom_minimum_size = Vector2(140, 64)
-		fire_btn.add_theme_font_size_override("font_size", 28)
-		fire_btn.add_theme_color_override("font_color", Color(0.41, 0.11, 0.08))
-		fire_btn.pressed.connect(func(): _on_fire(npc.id))
-		options.add_child(fire_btn)
-
-		var reassign_btn := Button.new()
-		reassign_btn.text = "Reassign…"
-		reassign_btn.custom_minimum_size = Vector2(200, 64)
-		reassign_btn.add_theme_font_size_override("font_size", 28)
-		reassign_btn.pressed.connect(func(): _on_reassign(npc.id))
-		options.add_child(reassign_btn)
-
-		box.add_child(options)
-
-	return card
-
-# Small "ⓘ" button that opens the citizen's full character profile.
-func _make_info_button(npc: NPC) -> Button:
-	var info_btn := Button.new()
-	info_btn.text = "i"
-	info_btn.custom_minimum_size = Vector2(52, 52)
-	info_btn.add_theme_font_size_override("font_size", 28)
-	info_btn.tooltip_text = "View %s's full profile" % npc.get_full_name()
-	info_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info_btn.pressed.connect(func(): SignalBus.open_character_profile.emit(npc))
-	return info_btn
-
-func _fit_text(npc: NPC) -> String:
-	if npc.job_fit_bonus > 0.0:
-		return "★ Great fit"
-	if npc.job_fit_bonus < 0.0:
-		return "✗ Bad fit"
-	return "— Neutral fit"
-
-func _fit_color(npc: NPC) -> Color:
-	if npc.job_fit_bonus > 0.0:
-		return Color(0.15, 0.45, 0.12)
-	if npc.job_fit_bonus < 0.0:
-		return Color(0.62, 0.16, 0.1)
-	return Color(0.42, 0.33, 0.22)
-
-func _toggle_move(npc_id: String) -> void:
-	_expanded_npc_id = "" if _expanded_npc_id == npc_id else npc_id
-	if current_building:
-		_populate_staff(current_building)
+		npc.calculate_happiness()
+		var card := UIKit.card()
+		var row := UIKit.hbox(12)
+		card.add_child(row)
+		row.add_child(UIKit.portrait_frame(npc, 68))
+		var col := UIKit.vbox(5, BoxContainer.ALIGNMENT_CENTER)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(UIKit.ellipsis(UIKit.label(npc.get_full_name(), "Strong")))
+		var chips := UIKit.flow(6, 5)
+		chips.add_child(UIKit.chip("mood", "%d%%" % roundi(npc.happiness), UIKit.score_tone(npc.happiness), "Happiness"))
+		chips.add_child(UIKit.chip("gold", "%s %s" % [KitPeople.pay_word(npc), UIKit.amount(npc.daily_payment)], "gold", "Paid to you every day"))
+		col.add_child(chips)
+		row.add_child(col)
+		row.add_child(_info_button(npc))
+		_list.add_child(card)
 
 func _on_fire(npc_id: String) -> void:
 	var npc = CitizenManager.get_citizen_by_id(npc_id)
 	CitizenManager.unassign_from_building(npc_id)
-	_expanded_npc_id = ""
 	if npc:
 		SignalBus.show_notification.emit("%s has been let go." % npc.get_full_name())
-	if current_building:
-		_populate(current_building)
+	_refresh_if_visible()
 
 func _on_reassign(npc_id: String) -> void:
 	var npc = CitizenManager.get_citizen_by_id(npc_id)
 	if npc:
 		SignalBus.open_reassign_panel.emit(npc)
 
-func _populate_residents(building: PlacedBuilding) -> void:
-	var is_house = building.building_id == "house"
-	residents_section.visible = is_house
-	if not is_house:
+# ── footer: upgrade / sell ───────────────────────────────────────────────────
+
+var _footer_key := ""
+
+func _build_footer() -> void:
+	var b := current_building
+	if b == null:
 		return
-
-	for child in residents_section.get_children():
-		child.queue_free()
-
-	var header = Label.new()
-	header.text = "Residents  (%d / %d)" % [building.assigned_residents.size(), building.get_housing_capacity()]
-	header.add_theme_font_size_override("font_size", 28)
-	header.add_theme_color_override("font_color", Color(0.45, 0.38, 0.2))
-	residents_section.add_child(header)
-
-	if building.assigned_residents.is_empty():
-		var empty_lbl = Label.new()
-		empty_lbl.text = "  Nobody lives here."
-		empty_lbl.add_theme_font_size_override("font_size", 26)
-		empty_lbl.add_theme_color_override("font_color", Color(0.4, 0.29, 0.18))
-		residents_section.add_child(empty_lbl)
+	var decor: bool = b.get_data().get("category", "") == "decor"
+	var cost := {} if decor else KitBuilding.next_cost(b)
+	var pay := KitBuilding.can_pay(cost)
+	var key := "%s %s %s %s" % [b.id, b.get_global_level(), cost, pay]
+	if key == _footer_key and _footer.get_child_count() > 0:
 		return
-
-	for npc_id in building.assigned_residents:
-		var npc = CitizenManager.get_citizen_by_id(npc_id)
-		if not npc:
-			continue
-		var row = HFlowContainer.new()
-		row.add_theme_constant_override("h_separation", 12)
-		row.add_theme_constant_override("v_separation", 0)
-
-		row.add_child(_make_info_button(npc))
-
-		var name_lbl = Label.new()
-		name_lbl.text = npc.get_full_name()
-		name_lbl.add_theme_font_size_override("font_size", 26)
-
-		var wealth_data = DataManager.get_wealth_level(npc.wealth_level)
-		var wealth_lbl = Label.new()
-		wealth_lbl.text = wealth_data.get("label", "Wealth %d" % npc.wealth_level)
-		wealth_lbl.add_theme_font_size_override("font_size", 24)
-		wealth_lbl.add_theme_color_override("font_color", Color(0.35, 0.26, 0.16))
-
-		var payment_type = "Rent" if npc.housing_type == "renter" else "Tax"
-		var pay_lbl = Label.new()
-		pay_lbl.text = "%s: %.0fg/day" % [payment_type, npc.daily_payment]
-		pay_lbl.add_theme_font_size_override("font_size", 24)
-		pay_lbl.add_theme_color_override("font_color", Color(0.29, 0.43, 0.29))
-
-		row.add_child(name_lbl)
-		row.add_child(wealth_lbl)
-		row.add_child(pay_lbl)
-		residents_section.add_child(row)
-
-# Resource output for producers — daily amount + the gold each is worth at
-# market, so the player can see the resources they're "paying wages" for.
-func _populate_production(building: PlacedBuilding) -> void:
-	var production: Dictionary = building.get_level_data().get("resource_production", {})
-	if production.is_empty():
-		production_label.visible = false
+	_footer_key = key
+	UIKit.clear(_footer)
+	# The coastal Trade Port belongs to the map: it can't be sold (or rebuilt).
+	if not (b.building_id in ["trade_port", "town_hall"]):
+		_footer.add_child(UIKit.button("Sell", "paper", _on_sell, "", Vector2(110, 80)))
+	if cost.is_empty():
+		if not decor:
+			var done := UIKit.label("As fine as it can be", "Strong", UIKit.GREEN)
+			done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_footer.add_child(UIKit.centered(done))
 		return
-	production_label.visible = true
-
-	var staff = building.assigned_staff.size()
-	var yield_mult = BuildingManager.get_yield_multiplier(building)
-	var lines: Array = ["Daily output" + ("  (idle — assign staff)" if staff == 0 else ":")]
-	var total_value = 0.0
-	for res_id in production:
-		var per_day = float(production[res_id]) * staff * yield_mult
-		var unit_value = MarketManager.get_current_value(res_id)
-		var day_value = per_day * unit_value
-		total_value += day_value
-		lines.append("  • %s %s/day  ×  %.0fg each  =  %.0fg/day" % [
-			_fmt(per_day), ResourceManager.get_item_label(res_id), unit_value, day_value
-		])
-	if total_value > 0.0:
-		lines.append("Resource value:  ~%.0f gold / day" % total_value)
-	production_label.text = "\n".join(PackedStringArray(lines))
-
-func _fmt(v: float) -> String:
-	return "%.0f" % v if v >= 10.0 or v == floor(v) else "%.1f" % v
-
-# ── Calculations ─────────────────────────────────────────────────────────────
-
-func _calc_property_value(building: PlacedBuilding) -> float:
-	var level_data = building.get_level_data()
-	var base_cost = float(level_data.get("gold_cost", 100))
-	# Rough cumulative investment across tiers
-	var global_level = building.get_global_level()
-	var investment = base_cost * global_level
-
-	# Tier multiplier: T1=1.0, T2=1.5, T3=2.2
-	var tier_mult = 1.0 + (building.tier - 1) * 0.6
-
-	# Occupancy bonus: occupied slots add value
-	var max_slots: int
-	var filled: int
-	if building.building_id == "house":
-		max_slots = building.get_housing_capacity()
-		filled = building.assigned_residents.size()
-		# Resident wealth adds prestige
-		var wealth_bonus = 0.0
-		for npc_id in building.assigned_residents:
-			var npc = CitizenManager.get_citizen_by_id(npc_id)
-			if npc:
-				wealth_bonus += npc.wealth_level * 15.0
-		investment += wealth_bonus
-	else:
-		max_slots = building.get_staff_slots()
-		filled = building.assigned_staff.size()
-
-	var occupancy_bonus = 1.0 + (float(filled) / max(max_slots, 1)) * 0.35
-
-	return investment * tier_mult * occupancy_bonus
-
-func _calc_daily_income(building: PlacedBuilding) -> float:
-	# A game-day is 60 real seconds = 1 real minute, so income/min == income/day
-	var passive = BuildingManager.get_live_income_per_minute(building)
-
-	if building.building_id == "house":
-		var rent_total = 0.0
-		for npc_id in building.assigned_residents:
-			var npc = CitizenManager.get_citizen_by_id(npc_id)
-			if npc:
-				rent_total += npc.daily_payment
-		return passive + rent_total
-
-	# Business: passive income minus wages of staff assigned here
-	var wage_cost = 0.0
-	for npc_id in building.assigned_staff:
-		var npc = CitizenManager.get_citizen_by_id(npc_id)
-		if npc:
-			wage_cost += npc.daily_wage
-	return passive - wage_cost
-
-func _calc_popularity(building: PlacedBuilding) -> float:
-	var score = 50.0
-	var max_slots = building.get_staff_slots()
-	if max_slots > 0:
-		var filled = building.assigned_staff.size()
-		score += (float(filled) / max_slots) * 20.0  # fully staffed = +20
-
-		var total_happiness = 0.0
-		for npc_id in building.assigned_staff:
-			var npc = CitizenManager.get_citizen_by_id(npc_id)
-			if npc:
-				npc.calculate_happiness()
-				total_happiness += npc.happiness
-		if filled > 0:
-			score += (total_happiness / filled / 100.0) * 20.0  # happy staff = +20
-
-	score += (building.tier - 1) * 5.0  # T2: +5, T3: +10
-	return clamp(score, 0.0, 100.0)
-
-func _score_color(score: float) -> Color:
-	if score >= 75: return Color(0.15, 0.45, 0.12)
-	if score >= 50: return Color(0.55, 0.42, 0.05)
-	return Color(0.62, 0.14, 0.1)
-
-# ── Actions ───────────────────────────────────────────────────────────────────
+	var up := UIKit.button("%s · %s" % ["Repair" if b.is_broken() else "Upgrade", UIKit.num(cost.gold)], "green" if pay else "paper",
+		_show_upgrade_popup, "gold", Vector2(0, 80))
+	_footer.add_child(UIKit.expand(up))
 
 func _show_upgrade_popup() -> void:
-	if not current_building:
+	var b := current_building
+	if b == null:
 		return
-	var b = current_building
-	var next_level = b.level + 1
-	var next_tier  = b.tier
-	if next_level > 3:
-		next_level = 1
-		next_tier += 1
-	if next_tier > 3:
+	var step := KitBuilding.next_step(b)
+	if step.is_empty():
 		return
-
-	var cur_data  = b.get_level_data()
-	var next_data = DataManager.get_building_level_data(b.building_id, next_tier, next_level)
-	if next_data.is_empty():
-		return
-
-	var gold_cost: float = float(next_data.get("gold_cost", 0))
-	var res_cost: Dictionary = next_data.get("resource_cost", {})
-
-	var rows: Array = []
-
-	# Cost line
-	var cost_parts: Array = ["%.0f gold" % gold_cost]
-	for r in res_cost:
-		cost_parts.append("%d %s" % [int(res_cost[r]), r.replace("_", " ")])
-	rows.append({"type": "cost", "text": "Cost:  " + "  +  ".join(cost_parts)})
-	rows.append({"type": "header", "text": "WHAT CHANGES"})
-
-	# Income — from the invested-gold formula, not the legacy per-level data
-	var cur_income = DataManager.get_base_income_per_minute(b.building_id, b.tier, b.level)
-	var new_income = DataManager.get_base_income_per_minute(b.building_id, next_tier, next_level)
-	if cur_income > 0.0 or new_income > 0.0:
-		rows.append({
-			"type": "row", "label": "Base income",
-			"old": "%.1f g/day" % cur_income, "new": "%.1f g/day" % new_income,
-			"highlight": 1 if new_income > cur_income else 0
-		})
-
-	# Staff slots
-	var cur_slots = int(cur_data.get("staff_slots", 0))
-	var new_slots = int(next_data.get("staff_slots", 0))
-	if cur_slots > 0 or new_slots > 0:
-		rows.append({
-			"type": "row", "label": "Staff slots",
-			"old": str(cur_slots), "new": str(new_slots),
-			"highlight": 1 if new_slots > cur_slots else 0
-		})
-
-	# Housing cap
-	var cur_cap = int(cur_data.get("citizen_cap", 0))
-	var new_cap = int(next_data.get("citizen_cap", 0))
-	if cur_cap > 0 or new_cap > 0:
-		rows.append({
-			"type": "row", "label": "Housing capacity",
-			"old": str(cur_cap), "new": str(new_cap),
-			"highlight": 1 if new_cap > cur_cap else 0
-		})
-
-	# Building slots (town hall)
-	var cur_bslots = int(cur_data.get("building_slots", 0))
-	var new_bslots = int(next_data.get("building_slots", 0))
-	if cur_bslots > 0 or new_bslots > 0:
-		rows.append({
-			"type": "row", "label": "Building slots",
-			"old": str(cur_bslots), "new": str(new_bslots),
-			"highlight": 1 if new_bslots > cur_bslots else 0
-		})
-
-	# Quest slots (guild hall)
-	var cur_qslots = int(cur_data.get("quest_slots", 0))
-	var new_qslots = int(next_data.get("quest_slots", 0))
-	if cur_qslots > 0 or new_qslots > 0:
-		rows.append({
-			"type": "row", "label": "Quest slots",
-			"old": str(cur_qslots), "new": str(new_qslots),
-			"highlight": 1 if new_qslots > cur_qslots else 0
-		})
-
-	# Potion slots (magic tower)
-	var cur_pslots = int(cur_data.get("potion_slots", 0))
-	var new_pslots = int(next_data.get("potion_slots", 0))
-	if cur_pslots > 0 or new_pslots > 0:
-		rows.append({
-			"type": "row", "label": "Potion slots",
-			"old": str(cur_pslots), "new": str(new_pslots),
-			"highlight": 1 if new_pslots > cur_pslots else 0
-		})
-
-	# Headhunt cost (guild hall)
-	var cur_hh = int(cur_data.get("headhunt_cost", 0))
-	var new_hh = int(next_data.get("headhunt_cost", 0))
-	if cur_hh > 0 or new_hh > 0:
-		rows.append({
-			"type": "row", "label": "Headhunt cost",
-			"old": "%dg" % cur_hh, "new": "%dg" % new_hh,
-			"highlight": 1 if new_hh < cur_hh else 0  # cheaper = better
-		})
-
-	# Unlock / reward text
-	var reward: String = next_data.get("reward", "")
-	if reward != "":
-		rows.append({"type": "unlock", "text": reward})
-
+	var rows := KitBuilding.upgrade_rows(b)
+	var blocker := BuildingManager.get_upgrade_blocker(b)
+	if blocker != "":
+		rows.append({"type": "warn", "text": blocker})
 	_popup.open(
-		("Repair the %s" % b.get_data().get("name", b.building_id)) if b.is_broken() else \
-			("Upgrade %s  —  T%dL%d → T%dL%d" % [b.get_display_name(), b.tier, b.level, next_tier, next_level]),
-		rows,
-		("Repair  (%.0fg)" if b.is_broken() else "Upgrade  (%.0fg)") % gold_cost,
-		func(): _execute_upgrade()
-	)
+		("Repair the %s" % b.get_data().get("name", b.building_id)) if b.is_broken() else "%s: %s" % [b.get_display_name(), KitBuilding.step_name(step.tier, step.level)],
+		rows, "Repair" if b.is_broken() else "Upgrade", _execute_upgrade, "green" if blocker == "" else "paper")
 
 func _execute_upgrade() -> void:
 	if not current_building:
@@ -691,9 +403,8 @@ func _execute_upgrade() -> void:
 		return
 	if BuildingManager.upgrade_building(current_building.id):
 		_populate(current_building)
-		SignalBus.show_notification.emit(
-			"%s upgraded to T%dL%d!" % [current_building.get_display_name(), current_building.tier, current_building.level]
-		)
+		UIKit.pop(_head, 1.05)
+		SignalBus.show_notification.emit("%s is now %s!" % [current_building.get_display_name(), KitBuilding.step_name(current_building.tier, current_building.level).to_lower()])
 
 func _show_raise_popup(npc_id: String) -> void:
 	var npc = CitizenManager.get_citizen_by_id(npc_id)
@@ -702,86 +413,53 @@ func _show_raise_popup(npc_id: String) -> void:
 	var cap = npc.base_daily_wage * 2.5
 	if npc.daily_wage >= cap:
 		return
-
 	var new_wage = minf(npc.daily_wage * 1.1, cap)
 	var fair_wage = CitizenManager.get_fair_wage(npc)
-
 	# Project post-raise happiness (pay component changes, the rest stays)
 	var new_pay_h = clamp((new_wage / fair_wage - 0.8) * 100.0, -20.0, 25.0)
 	var proj_h = clamp(npc.calculate_happiness() - npc.pay_happiness + new_pay_h, 0.0, 100.0)
-
 	# Work efficiency: income mult = 0.5 + (happiness / 100)
-	var cur_eff  = 0.5 + (npc.happiness / 100.0)
-	var new_eff  = 0.5 + (proj_h / 100.0)
-
+	var cur_eff = 0.5 + (npc.happiness / 100.0)
+	var new_eff = 0.5 + (proj_h / 100.0)
 	var rows: Array = [
-		{"type": "header", "text": "COMPENSATION"},
-		{
-			"type": "row", "label": "Daily wage",
-			"old": "%.0fg / day" % npc.daily_wage, "new": "%.0fg / day" % new_wage,
-			"highlight": -1
-		},
-		{"type": "header", "text": "PERFORMANCE"},
-		{
-			"type": "row", "label": "Happiness",
-			"old": "%.0f%%" % npc.happiness, "new": "%.0f%%" % proj_h,
-			"highlight": 1 if proj_h > npc.happiness else 0
-		},
-		{
-			"type": "row", "label": "Work efficiency",
-			"old": "%.0f%%" % (cur_eff * 100.0), "new": "%.0f%%" % (new_eff * 100.0),
-			"highlight": 1 if new_eff > cur_eff else 0
-		},
-		{
-			"type": "note",
-			"text": "Happier staff work harder: a fully staffed building runs at 40%-160% of base income depending on happiness. Raises also boost their spending money — and the rent they can pay you."
-		},
-		{"type": "cost", "text": "Extra daily cost:  +%.0fg / day" % (new_wage - npc.daily_wage)},
+		{"type": "row", "label": "Wage a day", "old": UIKit.amount(npc.daily_wage), "new": UIKit.amount(new_wage), "highlight": -1},
+		{"type": "row", "label": "Happiness", "old": "%d%%" % roundi(npc.happiness), "new": "%d%%" % roundi(proj_h), "highlight": 1 if proj_h > npc.happiness else 0},
+		{"type": "row", "label": "Work rate", "old": "%d%%" % roundi(cur_eff * 100.0), "new": "%d%%" % roundi(new_eff * 100.0), "highlight": 1 if new_eff > cur_eff else 0},
 	]
-
-	# What the extra money unlocks — anything they skipped yesterday that the
-	# new wage should cover (spending priority: rent → food → kids → hobby)
-	var skipped: Array = npc.last_ledger.get("skipped", [])
-	if not skipped.is_empty():
-		var remaining = new_wage
-		var rent_cost = minf(npc.base_daily_payment, new_wage * CitizenManager.RENT_INCOME_CAP)
-		var covers_rent = remaining >= rent_cost
-		if covers_rent:
-			remaining -= rent_cost
-		var food_cost = CitizenManager.get_daily_food_cost(npc)
-		var covers_food = remaining >= food_cost
-		if covers_food:
-			remaining -= food_cost
-		var kid_cost = CitizenManager.KID_COST * npc.kids
-		var covers_kids = remaining >= kid_cost
-		if npc.kids > 0 and covers_kids:
-			remaining -= kid_cost
-		var hobby_data = DataManager.get_hobby(npc.hobby)
-		var hobby_cost = float(hobby_data.get("daily_cost", 0.0))
-		var covers_hobby = not hobby_data.is_empty() and remaining >= hobby_cost
-
-		if "rent" in skipped and covers_rent:
-			var pay_word = "rent" if npc.housing_type == "renter" else "tax"
-			rows.append({"type": "unlock", "text": "They could pay %s again — +%.0fg/day back to you" % [pay_word, rent_cost]})
-		if "food" in skipped and covers_food:
-			rows.append({"type": "unlock", "text": "They could afford food again (+18 happiness)"})
-		if "kids" in skipped and npc.kids > 0 and covers_kids:
-			rows.append({"type": "unlock", "text": "They could support their kids again (+15 happiness)"})
-		if "hobby" in skipped and covers_hobby:
-			rows.append({"type": "unlock", "text": "They could fund their %s hobby again (+%d happiness)" % [
-				hobby_data.get("label", npc.hobby), 6 + int(hobby_data.get("happiness_bonus", 0))
-			]})
-
-	# Warn if at or near the raise cap
+	rows.append_array(_raise_unlocks(npc, new_wage))
+	rows.append({"type": "note", "text": "Happy staff work harder, and better pay lets them afford more rent."})
 	if new_wage >= cap:
-		rows.append({"type": "note", "text": "This is the maximum raise for this employee (cap: +150% above starting wage)."})
+		rows.append({"type": "warn", "text": "This is the most this job can pay."})
+	_popup.open("A raise for %s" % npc.get_full_name(), rows, "Give the raise", func(): _execute_raise(npc_id, new_wage, fair_wage), "gold")
 
-	_popup.open(
-		"Give Raise  —  %s" % npc.get_full_name(),
-		rows,
-		"Give Raise",
-		func(): _execute_raise(npc_id, new_wage, fair_wage)
-	)
+# What the extra money pays for: anything they went without yesterday that the
+# new wage should cover (spending priority: rent → food → kids → hobby).
+func _raise_unlocks(npc: NPC, new_wage: float) -> Array:
+	var rows: Array = []
+	var skipped: Array = npc.last_ledger.get("skipped", [])
+	if skipped.is_empty():
+		return rows
+	var left := new_wage
+	var rent := minf(npc.base_daily_payment, new_wage * CitizenManager.RENT_INCOME_CAP)
+	var ok_rent := left >= rent
+	if ok_rent: left -= rent
+	var food := CitizenManager.get_daily_food_cost(npc)
+	var ok_food := left >= food
+	if ok_food: left -= food
+	var kid := CitizenManager.KID_COST * npc.kids
+	var ok_kids := left >= kid
+	if npc.kids > 0 and ok_kids: left -= kid
+	var hobby := DataManager.get_hobby(npc.hobby)
+	var ok_hobby := not hobby.is_empty() and left >= float(hobby.get("daily_cost", 0.0))
+	if "rent" in skipped and ok_rent:
+		rows.append({"type": "unlock", "text": "They could pay %s again: %s a day back to you" % [KitPeople.pay_word(npc).to_lower(), UIKit.amount(rent)]})
+	if "food" in skipped and ok_food:
+		rows.append({"type": "unlock", "text": "They could afford food again (+18 happiness)"})
+	if "kids" in skipped and npc.kids > 0 and ok_kids:
+		rows.append({"type": "unlock", "text": "They could provide for their children again (+15 happiness)"})
+	if "hobby" in skipped and ok_hobby:
+		rows.append({"type": "unlock", "text": "They could take up %s again (+%d happiness)" % [str(hobby.get("label", npc.hobby)).to_lower(), 6 + int(hobby.get("happiness_bonus", 0))]})
+	return rows
 
 func _execute_raise(npc_id: String, new_wage: float, fair_wage: float) -> void:
 	var npc = CitizenManager.get_citizen_by_id(npc_id)
@@ -790,22 +468,80 @@ func _execute_raise(npc_id: String, new_wage: float, fair_wage: float) -> void:
 	npc.daily_wage = new_wage
 	npc.recalculate_pay_happiness(fair_wage)
 	CitizenManager.update_daily_payment(npc)
-	SignalBus.show_notification.emit(
-		"%s got a raise — %.0fg/day  (happiness: %.0f%%)" % [npc.get_full_name(), npc.daily_wage, npc.happiness]
-	)
+	SignalBus.show_notification.emit("%s got a raise: %s gold a day, and %d%% happy." % [npc.get_full_name(), UIKit.amount(npc.daily_wage), roundi(npc.happiness)])
 	if current_building:
 		_populate(current_building)
 
 func _on_sell() -> void:
 	if not current_building:
 		return
+	var b := current_building
 	# Refund 50 % of the T1-L1 build cost — upgrades are a sunk cost
-	var base_data = DataManager.get_building_level_data(current_building.building_id, 1, 1)
-	var refund    = float(base_data.get("gold_cost", 0)) * 0.5
-	EconomyManager.add_gold(refund, "Sold " + current_building.get_display_name())
-	SignalBus.show_notification.emit(
-		"Sold %s for %.0f gold." % [current_building.get_display_name(), refund]
-	)
-	BuildingManager.remove_building(current_building.id)
+	var refund := float(DataManager.get_building_level_data(b.building_id, 1, 1).get("gold_cost", 0)) * 0.5
+	var rows: Array = [{"type": "note", "text": "You'll get %s gold back. Anything spent on upgrades is lost." % UIKit.num(refund)}]
+	if not b.assigned_residents.is_empty():
+		rows.append({"type": "warn", "text": "%s will lose their home." % UIKit.plural(b.assigned_residents.size(), "person", "people")})
+	if not b.assigned_staff.is_empty():
+		rows.append({"type": "warn", "text": "%s will lose their job." % UIKit.plural(b.assigned_staff.size(), "person", "people")})
+	_popup.open("Sell the %s?" % b.get_display_name(), rows, "Sell for %s" % UIKit.num(refund), func(): _execute_sell(b, refund), "crimson")
+
+func _execute_sell(b: PlacedBuilding, refund: float) -> void:
+	EconomyManager.add_gold(refund, "Sold " + b.get_display_name())
+	SignalBus.show_notification.emit("Sold %s for %.0f gold." % [b.get_display_name(), refund])
+	BuildingManager.remove_building(b.id)
 	current_building = null
-	visible = false
+	_close()
+
+# ── calculations ─────────────────────────────────────────────────────────────
+
+func _calc_property_value(building: PlacedBuilding) -> float:
+	var base_cost = float(building.get_level_data().get("gold_cost", 100))
+	# Rough cumulative investment across tiers
+	var investment = base_cost * building.get_global_level()
+	var tier_mult = 1.0 + (building.tier - 1) * 0.6
+	# Occupied slots add value
+	var max_slots: int
+	var filled: int
+	if building.building_id == "house":
+		max_slots = building.get_housing_capacity()
+		filled = building.assigned_residents.size()
+		for npc_id in building.assigned_residents:   # wealthy residents add prestige
+			var npc = CitizenManager.get_citizen_by_id(npc_id)
+			if npc:
+				investment += npc.wealth_level * 15.0
+	else:
+		max_slots = building.get_staff_slots()
+		filled = building.assigned_staff.size()
+	return investment * tier_mult * (1.0 + (float(filled) / max(max_slots, 1)) * 0.35)
+
+func _calc_daily_income(building: PlacedBuilding) -> float:
+	# A game-day is 60 real seconds = 1 real minute, so income/min == income/day
+	var total = BuildingManager.get_live_income_per_minute(building)
+	if building.building_id == "house":
+		for npc_id in building.assigned_residents:
+			var npc = CitizenManager.get_citizen_by_id(npc_id)
+			if npc:
+				total += npc.daily_payment
+		return total
+	for npc_id in building.assigned_staff:   # businesses: less the wages of staff here
+		var npc = CitizenManager.get_citizen_by_id(npc_id)
+		if npc:
+			total -= npc.daily_wage
+	return total
+
+func _calc_popularity(building: PlacedBuilding) -> float:
+	var score = 50.0
+	var max_slots = building.get_staff_slots()
+	if max_slots > 0:
+		var filled = building.assigned_staff.size()
+		score += (float(filled) / max_slots) * 20.0  # fully staffed = +20
+		var total_happiness = 0.0
+		for npc_id in building.assigned_staff:
+			var npc = CitizenManager.get_citizen_by_id(npc_id)
+			if npc:
+				npc.calculate_happiness()
+				total_happiness += npc.happiness
+		if filled > 0:
+			score += (total_happiness / filled / 100.0) * 20.0  # happy staff = +20
+	score += (building.tier - 1) * 5.0  # T2: +5, T3: +10
+	return clamp(score, 0.0, 100.0)

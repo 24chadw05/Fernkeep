@@ -33,6 +33,12 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/WelcomeBackPanel.tscn" id="34_welcomeback"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KitchenPanel.tscn" id="35_kitchen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TutorialOverlay.tscn" id="36_tutorial"]
+[ext_resource type="PackedScene" path="res://scenes/ui/InteriorPanel.tscn" id="40_interiorpanel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/StallPanel.tscn" id="41_stallpanel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/AdventurePanel.tscn" id="42_adventurepanel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TripPanel.tscn" id="43_trippanel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/StoryPanel.tscn" id="44_storypanel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TitleScreen.tscn" id="45_titlescreen"]
 [ext_resource type="Script" path="res://scripts/systems/Atmosphere.gd" id="38_atmosphere"]
 [ext_resource type="Script" path="res://scripts/systems/Wildlife.gd" id="39_wildlife"]
 
@@ -194,7 +200,43 @@ anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
+[node name="InteriorPanel" parent="CanvasLayer" instance=ExtResource("40_interiorpanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="StallPanel" parent="CanvasLayer" instance=ExtResource("41_stallpanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="AdventurePanel" parent="CanvasLayer" instance=ExtResource("42_adventurepanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TripPanel" parent="CanvasLayer" instance=ExtResource("43_trippanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
 [node name="WelcomeBackPanel" parent="CanvasLayer" unique_id=1099527232 instance=ExtResource("34_welcomeback")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="StoryPanel" parent="CanvasLayer" instance=ExtResource("44_storypanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TitleScreen" parent="CanvasLayer" instance=ExtResource("45_titlescreen")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2

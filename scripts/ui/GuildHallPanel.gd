@@ -1,263 +1,147 @@
-extends Control
+extends KitPanel
 
-# Guild Hall quest board — ledger cards. Each card: a topic, the requested
-# items (sprite + count), and a red REWARD section (sprite + count). A Deliver
-# button hands over the items for the reward (minus the Taskmaster's cut).
-
-const INK := Color(0.227, 0.157, 0.094)
-const INK_SEPIA := Color(0.42, 0.33, 0.22)
-const INK_GREEN := Color(0.15, 0.45, 0.12)
-const INK_RED := Color(0.62, 0.15, 0.1)
+# The Guild Hall's contract board: notices asking for goods, each with its
+# reward. Deliver the goods and the reward is yours, less the Taskmaster's cut.
 
 var current_building: PlacedBuilding = null
-
-@onready var subtitle_label: Label = $Panel/SubTitle
-@onready var close_button: Button = $Panel/CloseButton
-@onready var board_flow: HBoxContainer = $Panel/ScrollContainer/BoardFlow
-@onready var upgrade_box: PanelContainer = $Panel/UpgradeBox
-@onready var employee_box: PanelContainer = $Panel/EmployeeBox
+var _timer: Label
+var _row: HBoxContainer
+var _scroll: ScrollContainer
+var _popup: ConfirmPopup
 
 func _ready() -> void:
-	visible = false
+	make_window("Guild Hall", Vector2(1480, 900), "blue", "guild")
 	SignalBus.open_guild_hall_panel.connect(show_panel)
-	SignalBus.close_all_panels.connect(func(): visible = false)
-	close_button.pressed.connect(func(): visible = false)
-	GuildHallManager.board_changed.connect(func(): if visible: _rebuild())
-	ResourceManager.resource_changed.connect(func(_r, _a): if visible: _rebuild())
+	GuildHallManager.board_changed.connect(refresh_if_open)
+	ResourceManager.resource_changed.connect(refresh_if_open)
+	_scroll = UIKit.scroll(true)
+	win.body.add_child(_scroll)
+	_row = UIKit.hbox(14)
+	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var m := UIKit.margin(_row, 5, 4, 5, 10)
+	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(m)
+	_popup = ConfirmPopup.new()
+	add_child(_popup)
 
 func _process(_delta: float) -> void:
-	if visible:
-		var t = maxi(0, int(GuildHallManager.time_left))
-		var tm = GuildHallManager.get_taskmaster()
-		var staff_str: String
-		if tm != null:
-			staff_str = "Taskmaster: %s  (%.0f%% cut)" % [tm.get_full_name(), GuildHallManager.get_cut() * 100.0]
-		else:
-			staff_str = "No Taskmaster — assign one to speed up the board"
-		subtitle_label.text = "%s  •  New quests in %d:%02d" % [staff_str, int(t / 60.0), t % 60]
+	if visible and _timer and is_instance_valid(_timer):
+		_timer.text = "New contracts in %s" % UIKit.clock(GuildHallManager.time_left)
 
 func show_panel(building: PlacedBuilding = null) -> void:
 	if building != null:
 		current_building = building
-	_rebuild()
-	visible = true
+	open_panel()
 
-func _rebuild() -> void:
-	_build_upgrade_box()
-	_build_employee_box()
-
-	for child in board_flow.get_children():
-		child.queue_free()
-	if GuildHallManager.board.is_empty():
-		var lbl := Label.new()
-		lbl.text = "The board is empty. Check back soon."
-		lbl.add_theme_font_size_override("font_size", 24)
-		lbl.add_theme_color_override("font_color", INK_SEPIA)
-		board_flow.add_child(lbl)
-		return
-	for i in range(GuildHallManager.board.size()):
-		board_flow.add_child(_make_ledger(i))
-
-# Compact top-left box: tier/level + an upgrade button that shows the cost
-func _build_upgrade_box() -> void:
-	for child in upgrade_box.get_children():
-		child.queue_free()
+func _refresh() -> void:
 	var hall = current_building if current_building else GuildHallManager.get_guild_hall()
-	if hall == null:
-		return
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	upgrade_box.add_child(box)
-
-	var tier_lbl := Label.new()
-	tier_lbl.text = "Guild Hall — Tier %d, Level %d" % [hall.tier, hall.level]
-	tier_lbl.add_theme_font_size_override("font_size", 22)
-	tier_lbl.add_theme_color_override("font_color", INK)
-	box.add_child(tier_lbl)
-
-	var cost = hall.get_upgrade_cost()
-	var up_btn := Button.new()
-	up_btn.custom_minimum_size = Vector2(220, 50)
-	up_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	if cost < 0:
-		var maxed := Label.new()
-		maxed.text = "Maximum tier reached."
-		maxed.add_theme_font_size_override("font_size", 20)
-		maxed.add_theme_color_override("font_color", INK_SEPIA)
-		box.add_child(maxed)
-		up_btn.text = "Max tier"
-		up_btn.disabled = true
-	else:
-		var nt = hall.tier
-		var nl = hall.level + 1
-		if nl > 3:
-			nl = 1
-			nt += 1
-		var parts: Array = ["%.0f gold" % cost]
-		var next_data = DataManager.get_building_level_data("guild_hall", nt, nl)
-		for r in next_data.get("resource_cost", {}):
-			parts.append("%d %s" % [int(next_data["resource_cost"][r]), ResourceManager.get_item_label(r)])
-		var cost_lbl := Label.new()
-		cost_lbl.text = "Next (T%dL%d):  %s" % [nt, nl, "  +  ".join(PackedStringArray(parts))]
-		cost_lbl.add_theme_font_size_override("font_size", 20)
-		cost_lbl.add_theme_color_override("font_color", INK_GREEN)
-		cost_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(cost_lbl)
-		up_btn.text = "Upgrade"
-		up_btn.pressed.connect(_on_upgrade)
-	box.add_child(up_btn)
-
-# Compact top-right box: the single Taskmaster + a promote button
-func _build_employee_box() -> void:
-	for child in employee_box.get_children():
-		child.queue_free()
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	employee_box.add_child(box)
-
-	var head := Label.new()
-	head.text = "TASKMASTER"
-	head.add_theme_font_size_override("font_size", 18)
-	head.add_theme_color_override("font_color", INK_SEPIA)
-	box.add_child(head)
-
+	UIKit.clear(win.header)
+	var head := UIKit.hbox(14)
+	win.header.add_child(head)
 	var tm = GuildHallManager.get_taskmaster()
-	if tm == null:
-		var none := Label.new()
-		none.text = "None — assign one in the Citizens panel to speed up the board."
-		none.add_theme_font_size_override("font_size", 20)
-		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(none)
-		return
-
-	var name_lbl := Label.new()
-	name_lbl.text = "%s  •  %.0f%% cut" % [tm.get_full_name(), GuildHallManager.get_cut() * 100.0]
-	name_lbl.add_theme_font_size_override("font_size", 22)
-	name_lbl.add_theme_color_override("font_color", INK)
-	box.add_child(name_lbl)
-
-	var promo_btn := Button.new()
-	promo_btn.custom_minimum_size = Vector2(0, 52)
-	if GuildHallManager.get_cut() >= GuildHallManager.CUT_MAX - 0.0001:
-		promo_btn.text = "Max cut (10%)"
-		promo_btn.disabled = true
+	var card := UIKit.card()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := UIKit.hbox(14)
+	card.add_child(row)
+	row.add_child(UIKit.portrait_frame(tm, 72))
+	var col := UIKit.vbox(4, BoxContainer.ALIGNMENT_CENTER)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var chips := UIKit.flow(8, 6)
+	var clock := UIKit.chip("clock", "New contracts in %s" % UIKit.clock(GuildHallManager.time_left), "blue")
+	_timer = clock.get_meta("label")
+	if tm:
+		col.add_child(UIKit.ellipsis(UIKit.label("Taskmaster %s" % tm.get_full_name(), "Strong")))
+		chips.add_child(clock)
+		chips.add_child(UIKit.chip("gold", "Keeps %d%%" % roundi(GuildHallManager.get_cut() * 100.0), "gold", "Their share of every reward"))
+		col.add_child(chips)
+		if GuildHallManager.get_cut() < GuildHallManager.CUT_MAX - 0.0001:
+			var next := roundi((GuildHallManager.get_cut() + GuildHallManager.CUT_STEP) * 100.0)
+			var b := UIKit.button("Promote", "gold", func(): _ask_promote(tm, next), "", Vector2(140, 66))
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(b)
 	else:
-		promo_btn.text = "Promote → %.0f%% cut (faster board)" % ((GuildHallManager.get_cut() + GuildHallManager.CUT_STEP) * 100.0)
-		promo_btn.add_theme_font_size_override("font_size", 18)
-		promo_btn.pressed.connect(func():
-			if GuildHallManager.promote_taskmaster():
-				SignalBus.show_notification.emit("%s promoted!" % tm.get_full_name())
-		)
-	box.add_child(promo_btn)
+		col.add_child(UIKit.label("No Taskmaster", "Strong"))
+		chips.add_child(clock)
+		col.add_child(chips)
+		col.add_child(UIKit.label("Give someone the job and contracts come round twice as fast.", "Small", null, true))
+	head.add_child(card)
+	if hall:
+		var side := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
+		side.add_child(KitBuilding.manage_button(hall))
+		var pips := KitBuilding.pips(hall)
+		pips.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.add_child(pips)
+		head.add_child(side)
 
-func _make_ledger(index: int) -> Control:
+	var first := _row.get_child_count() == 0
+	UIKit.clear(_row)
+	if GuildHallManager.board.is_empty():
+		_row.add_child(UIKit.empty_state("guild", "The board is bare", "New contracts are posted before long."))
+	for i in GuildHallManager.board.size():
+		_row.add_child(_contract(i))
+	UIKit.touch_scroll(_scroll)
+	if first:
+		UIKit.stagger(_row, 0.05)
+
+func _ask_promote(tm: NPC, next: int) -> void:
+	_popup.open("Promote %s?" % tm.get_full_name(), [
+		{"type": "row", "label": "Their share of rewards", "old": "%d%%" % (next - 1), "new": "%d%%" % next, "highlight": -1},
+		{"type": "unlock", "text": "New contracts come round sooner."},
+	], "Promote", func():
+		if GuildHallManager.promote_taskmaster():
+			SignalBus.show_notification.emit("%s promoted!" % tm.get_full_name()), "gold")
+
+func _contract(index: int) -> Control:
 	var q: Dictionary = GuildHallManager.board[index]
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(420, 0)
-	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # sit at top, don't stretch to row height
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	var claimed: bool = q.get("claimed", false)
+	var able: bool = not claimed and GuildHallManager.can_claim(index)
+	var card := UIKit.card("CardOff" if claimed else ("CardOn" if able else ""))
+	card.custom_minimum_size = Vector2(336, 0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := UIKit.vbox(8)
 	card.add_child(box)
-
-	# Topic
-	var title := Label.new()
-	title.text = str(q.get("title", "Quest"))
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", INK)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var title := UIKit.centered(UIKit.label(UIKit.clean(str(q.get("title", "Contract"))), "H2", null, true))
+	title.max_lines_visible = 2
 	box.add_child(title)
-	box.add_child(HSeparator.new())
-
-	# Requested items
-	var req_head := Label.new()
-	req_head.text = "DELIVER"
-	req_head.add_theme_font_size_override("font_size", 20)
-	req_head.add_theme_color_override("font_color", INK_SEPIA)
-	box.add_child(req_head)
+	var s := UIKit.scroll()
+	box.add_child(s)
+	var inner := UIKit.vbox(6)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.add_child(UIKit.expand(UIKit.margin(inner, 0, 0, 16, 0)))
+	inner.add_child(UIKit.section("Wanted"))
 	for r in q["requests"]:
-		box.add_child(_item_row(str(r["res"]), int(r["qty"]), true))
-
-	box.add_child(HSeparator.new())
-
-	# Reward
-	var rew_head := Label.new()
-	rew_head.text = "REWARD"
-	rew_head.add_theme_font_size_override("font_size", 22)
-	rew_head.add_theme_color_override("font_color", INK_RED)
-	box.add_child(rew_head)
-	for rw in q["rewards"]:
-		box.add_child(_item_row(str(rw["res"]), int(rw["qty"]), false))
-
-	# Deliver button / claimed state
-	var claimed = q.get("claimed", false)
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 60)
+		var res := str(r["res"])
+		var need := int(r["qty"])
+		var have := int(ResourceManager.get_amount(res))
+		inner.add_child(_line(res, "%s/%d" % [UIKit.num(have), need] if not claimed else str(need), UIKit.GREEN if have >= need else UIKit.RED))
+	inner.add_child(UIKit.section("Reward"))
+	for w in q["rewards"]:
+		inner.add_child(_line(str(w["res"]), "+%s" % UIKit.num(int(w["qty"])), UIKit.GOLD))
+	var btn: Button
 	if claimed:
-		btn.text = "✓ Delivered"
-		btn.disabled = true
-	elif GuildHallManager.can_claim(index):
-		btn.text = "Deliver"
-		btn.add_theme_color_override("font_color", INK_GREEN)
-		btn.pressed.connect(func(): _on_deliver(index))
+		btn = UIKit.button("Delivered", "paper", Callable(), "check", Vector2(0, 74))
+	elif able:
+		btn = UIKit.button("Deliver", "green", func(): _on_deliver(index), "", Vector2(0, 74))
 	else:
-		btn.text = "Missing items"
-		btn.disabled = true
+		btn = UIKit.button("Not enough goods", "paper", Callable(), "", Vector2(0, 74))
+	btn.disabled = not able
 	box.add_child(btn)
-
 	return card
 
-func _item_row(res_id: String, qty: int, is_request: bool) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(44, 44)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if res_id != "gold":
-		var path = ResourceManager.get_item_icon_path(res_id)
-		if path != "":
-			icon.texture = load(path)
-	row.add_child(icon)
-
-	var lbl := Label.new()
-	var label_name = "Gold" if res_id == "gold" else ResourceManager.get_item_label(res_id)
-	lbl.text = "%d  %s" % [qty, label_name]
-	lbl.add_theme_font_size_override("font_size", 24)
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(lbl)
-
-	# For requests, show how many the player has (red if short)
-	if is_request and res_id != "gold":
-		var have = int(ResourceManager.get_amount(res_id))
-		var have_lbl := Label.new()
-		have_lbl.text = "have %d" % have
-		have_lbl.add_theme_font_size_override("font_size", 20)
-		have_lbl.add_theme_color_override("font_color", INK_GREEN if have >= qty else INK_RED)
-		row.add_child(have_lbl)
-
+func _line(res_id: String, amount: String, color: Color) -> HBoxContainer:
+	var row := UIKit.hbox(12)
+	row.add_child(UIKit.item_slot(res_id, -1, 56))
+	row.add_child(UIKit.ellipsis(UIKit.label("Gold" if res_id == "gold" else ResourceManager.get_item_label(res_id), "Strong")))
+	row.add_child(UIKit.label(amount, "Num", color))
 	return row
 
 func _on_deliver(index: int) -> void:
 	var err = GuildHallManager.claim(index)
 	if err == "":
-		SignalBus.show_notification.emit("Quest delivered — reward collected!")
-		_rebuild()
+		AudioManager.play("coin")
+		SignalBus.show_notification.emit("Contract delivered, reward collected!")
+		_refresh()
 	else:
-		SignalBus.show_notification.emit(err)
-
-func _on_upgrade() -> void:
-	if current_building == null:
-		return
-	var blocker = BuildingManager.get_upgrade_blocker(current_building)
-	if blocker != "":
-		SignalBus.show_notification_timed.emit(blocker, 1.5)
-		return
-	if BuildingManager.upgrade_building(current_building.id):
-		SignalBus.show_notification.emit(
-			"Guild Hall upgraded to T%dL%d!" % [current_building.tier, current_building.level]
-		)
-		_rebuild()
+		SignalBus.show_notification_timed.emit(err, 1.6)
