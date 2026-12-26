@@ -83,7 +83,7 @@ func _check_all() -> void:
 var hold := false
 
 func _activate_eligible_quests() -> void:
-	if hold:
+	if hold or TutorialManager.active:     # quests open once the player has been shown round
 		return
 	for quest_id in DataManager.get_all_quest_ids():
 		if is_completed(quest_id) or is_active(quest_id):
@@ -102,7 +102,7 @@ func _trigger_met(trigger: Dictionary) -> bool:
 				if str(value) == "first_citizen_arrives":
 					if CitizenManager.citizens.is_empty():
 						return false
-				else:
+				elif str(value) != "town_founded":      # true from the start
 					return false
 			"quest_completed":
 				if not is_completed(str(value)):
@@ -110,8 +110,8 @@ func _trigger_met(trigger: Dictionary) -> bool:
 			"npc_skill", "npc_special_skill":
 				if not _city_has_skill(str(value)):
 					return false
-			"season_start":
-				if TimeManager.get_season_name().to_lower() != str(value).to_lower():
+			"season_start":      # the season's festivities, once festivals are open
+				if not UnlockManager.is_open("festival") or TimeManager.get_season_name().to_lower() != str(value).to_lower():
 					return false
 			"building_level":
 				var b_id = str(value.get("building", ""))

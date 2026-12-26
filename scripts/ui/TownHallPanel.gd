@@ -114,7 +114,7 @@ func _tasks(p: Dictionary) -> Array:
 			cut_off += 1
 	if cut_off > 0:
 		out.append(["road", "%s without a road" % UIKit.plural(cut_off, "building"), "People cross the grass to reach them, and hate it.", "Build roads", func(): get_node("../BuildMenu").show_tab("roads")])
-	if FestivalManager.can_host():
+	if UnlockManager.is_open("festival") and FestivalManager.can_host():
 		out.append(["festival", UIKit.clean(FestivalManager.current_festival_name()), "You have everything you need to host it.", "Look", func(): SignalBus.open_festival_panel.emit()])
 	return out
 

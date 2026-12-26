@@ -65,14 +65,11 @@
       "name": "Forest Mushroom Soup",
       "type": "dish",
       "tier": 1,
-      "unlock": {
-        "forage_find": "mushroom"
-      },
+      "unlock": "default",
       "tavern_tier_required": 1,
       "ingredients": {
         "mushroom": 3,
-        "herbs": 1,
-        "grain": 1
+        "herbs": 2
       },
       "ingredient_sources": [
         "forage"

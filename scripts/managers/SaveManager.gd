@@ -182,6 +182,7 @@ func save(slot: int = -1, is_autosave: bool = false) -> void:
 		"stall": StallManager.to_dict(),
 		"adventures": AdventureManager.to_dict(),
 		"map": MapManager.to_dict(),
+		"unlocks": UnlockManager.to_dict(),
 	}
 	if _write_atomically(get_slot_path(s), JSON.stringify(data, "\t")):
 		print("[SaveManager] Saved slot %d (v%d)." % [s, CURRENT_VERSION])
@@ -353,6 +354,7 @@ func load_game(slot: int = -1) -> bool:
 	StallManager.from_dict(data.get("stall", {}))
 	AdventureManager.from_dict(data.get("adventures", {}))
 	MapManager.from_dict(data.get("map", {}))
+	UnlockManager.from_dict(data.get("unlocks", {}))   # last: it looks at the whole town
 
 	QuestManager.hold = false
 	town_ready = true

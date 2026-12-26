@@ -13,7 +13,8 @@ extends Node
 #  * Windows ease in and out. Panels close through close_panel(), which plays the
 #    exit before hiding them; is_closing() tells a panel it's on its way out.
 #  * A dimmed backdrop sits behind the open window; tapping it closes the
-#    window (the phone convention for "tap outside to dismiss").
+#    window (the phone convention for "tap outside to dismiss"). A dock button
+#    showing through it still counts: one tap goes from window to window.
 #  * The build bar and full windows are mutually exclusive.
 #  * UI scale. Phones get a bigger UI so text and buttons are readable and
 #    tappable; tablets a little bigger; desktops 1:1. Overridable in Settings.
@@ -44,6 +45,15 @@ var _closing: Dictionary = {}         # panel -> Tween
 var debug_insets: Vector4 = Vector4.ZERO
 # Panels with their own full-screen backdrop or scenery don't need the scrim.
 const NO_SCRIM: Array = ["BuildingInspector", "ForagePanel", "FishingPanel", "KitchenPanel", "WelcomeBackPanel"]
+
+# The window each dock button opens, so tapping it again just closes that window.
+const DOCK_WINDOWS: Dictionary = {
+	"citizens": "CitizenPanel", "town": "TownHallPanel", "ledger": "RevenuePanel", "quests": "QuestPanel",
+	"kitchen": "KitchenPanel", "forage": "TripPanel", "fish": "TripPanel", "bag": "InventoryPanel", "menu": "EscapeMenu",
+}
+const SETTLE_MS := 250     # a double tap must not open a window and shut it again
+var _opened_ms: int = -SETTLE_MS
+var _scrim_top: Control = null
 
 func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
@@ -194,6 +204,7 @@ func _update_scrim() -> void:
 	if _scrim_tween:
 		_scrim_tween.kill()
 	_scrim_tween = _scrim.create_tween()
+	_scrim_top = top
 	if top == null:
 		_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_scrim_tween.tween_property(_scrim, "modulate:a", 0.0, 0.14)
@@ -211,8 +222,54 @@ func _update_scrim() -> void:
 		layer.move_child(_scrim, target)
 
 func _on_scrim_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		SignalBus.close_all_panels.emit()
+	backdrop_input(e, _scrim_top, SignalBus.close_all_panels.emit)
+
+# A tap on the dimmed screen behind `panel`: closes it, and if there was a dock
+# button under the finger, presses that too. It counts when the finger lifts:
+# closing on the way down would hand the rest of the tap to whatever is behind.
+var _backdrop_from := Vector2.INF
+func backdrop_input(e: InputEvent, panel: Control, close: Callable) -> void:
+	if not (e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT)):
+		return
+	if e.pressed:
+		_backdrop_from = e.position if Time.get_ticks_msec() - _opened_ms >= SETTLE_MS else Vector2.INF
+		return
+	var tapped: bool = _backdrop_from.distance_to(e.position) <= KitButton.ROLL and not e.canceled
+	_backdrop_from = Vector2.INF       # the same finger reports twice, as a mouse and as a touch
+	if not tapped:
+		return
+	var id := ""
+	if is_instance_valid(panel) and (panel.name in EXCLUSIVE or panel.name in DOCK_WINDOWS.values()):
+		id = _dock_button_at(e.position)
+		if DOCK_WINDOWS.get(id, "") == str(panel.name) and (panel.name != "TripPanel" or panel._fishing == (id == "fish")):
+			id = ""        # its own button: closing is all that was wanted
+	close.call()
+	if id == "":
+		return
+	var b: BaseButton = _hud()._dock_buttons[id]
+	if b.disabled and b is KitButton:
+		b.refuse(b.why)
+	else:
+		b.pressed.emit()
+
+# Something with a backdrop has just come up: the tap that opened it may be half
+# of a double tap.
+func just_opened() -> void:
+	_opened_ms = Time.get_ticks_msec()
+
+func _hud() -> Node:
+	var scene := get_tree().current_scene
+	return scene.get_node_or_null("CanvasLayer/HUD") if scene else null
+
+func _dock_button_at(p: Vector2) -> String:
+	var hud := _hud()
+	if hud == null or SaveManager.at_title:
+		return ""
+	for id in hud._dock_buttons:
+		var b: Control = hud._dock_buttons[id]
+		if b.is_visible_in_tree() and Rect2(Vector2.ZERO, b.size).has_point(b.get_global_transform_with_canvas().affine_inverse() * p):
+			return id
+	return ""
 
 func fit(panel: Control) -> void:
 	_fit(panel)
@@ -253,6 +310,7 @@ func _fit(panel: Control) -> void:
 
 # Windows ease in: a quick fade with a slight overshoot, from the middle.
 func _animate_in(panel: Control) -> void:
+	just_opened()
 	var box: Control = panel.get_node_or_null("Panel") as Control
 	if box == null or panel.name in ["BuildMenu", "BuildingInspector"]:
 		return   # those slide in by themselves

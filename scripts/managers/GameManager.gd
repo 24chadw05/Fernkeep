@@ -186,6 +186,7 @@ func _reset_managers() -> void:
 	StallManager.reset()
 	AdventureManager.reset()
 	MapManager.reset()
+	UnlockManager.reset()
 
 # The starting town sits just south of the forest, where the trail comes out:
 # newcomers and travellers are seen walking in, and the town grows south toward
@@ -217,6 +218,9 @@ func _start_fresh() -> void:
 	if hud:
 		hud._refresh_all.call_deferred()   # it may still show the town before this one
 	var scenario = PrestigeManager.get_scenario(PrestigeManager.start_scenario)
+	if PrestigeManager.prestige_count == 0:
+		scenario = _bare_start(scenario)
+		TutorialManager.prepare()
 
 	# Starting purse and stores for this scenario
 	EconomyManager.add_gold(float(scenario.get("gold", 500.0)), "Starting gold")
@@ -261,6 +265,18 @@ func _start_fresh() -> void:
 		])
 	print("[GameManager] New game started (%s)." % PrestigeManager.start_scenario)
 	SaveManager.town_ready = true
+
+# A first town starts empty: the player puts up its buildings themself, guided by
+# the tutorial, and gets what the scenario's own ones would have cost.
+func _bare_start(scenario: Dictionary) -> Dictionary:
+	var bare := scenario.duplicate(true)
+	for building_id in scenario.get("buildings", []):
+		var data := DataManager.get_building_level_data(building_id, 1, 1)
+		bare["gold"] += float(data.get("gold_cost", 0))
+		for r in data.get("resource_cost", {}):
+			bare["resources"][r] = float(bare["resources"].get(r, 0.0)) + float(data["resource_cost"][r])
+	bare["buildings"] = []
+	return bare
 
 func _building_footprint(building_id: String) -> Vector2i:
 	var s: Array = DataManager.get_building(building_id).get("size", [1, 1])
@@ -408,7 +424,7 @@ func _trees() -> Node:
 func _on_building_moved(building: PlacedBuilding, old_origin: Vector2i) -> void:
 	_refresh_road_markers()
 	MapManager.buildings_changed()   # paths route around the new footprint
-	TutorialManager._check_camp_road()
+	TutorialManager.check()
 	var w = _world()
 	if w:
 		w.restore_details_rect(old_origin, building.get_size())

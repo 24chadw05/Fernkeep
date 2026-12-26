@@ -8,65 +8,43 @@
       "chain_order": 1,
       "type": "arrival",
       "trigger": {
-        "event": "first_citizen_arrives"
+        "event": "town_founded"
       },
-      "description": "A wanderer has arrived at your hamlet. They need a place to stay.",
+      "description": "Word of your town is out. Give a traveller somewhere to live.",
       "objectives": [
         {
           "id": "build_house",
           "type": "build",
           "building": "house",
           "count": 1,
-          "description": "Build a house for the new arrival."
+          "description": "Build a house."
+        },
+        {
+          "id": "first_citizen",
+          "type": "stat",
+          "stat": "citizen_count",
+          "value": 1,
+          "description": "Welcome your first citizen."
         }
       ],
       "rewards": {
         "gold": 50,
         "xp": 25,
-        "unlock_quest": "intro_first_income"
+        "unlock_quest": "intro_build_tavern"
       },
       "dialogue": {
         "start": "Well, look at this place. Could use some work, but it's got potential. You wouldn't happen to have a spare room, would you?",
         "complete": "That'll do nicely! I'll get settled in. Maybe others will follow once word gets around."
       }
     },
-    "intro_first_income": {
-      "id": "intro_first_income",
-      "name": "Earn Your Keep",
-      "chain": "intro",
-      "chain_order": 2,
-      "type": "economy",
-      "trigger": {
-        "quest_completed": "intro_first_citizen"
-      },
-      "description": "Your first citizen is settled. Time to start generating some income.",
-      "objectives": [
-        {
-          "id": "collect_gold",
-          "type": "collect",
-          "resource": "gold",
-          "amount": 100,
-          "description": "Collect 100 gold from passive income."
-        }
-      ],
-      "rewards": {
-        "gold": 75,
-        "xp": 30,
-        "unlock_quest": "intro_build_tavern"
-      },
-      "dialogue": {
-        "start": "A town needs income to grow. Let the gold flow in and see what happens.",
-        "complete": "Now you're talking. With gold in the treasury, we can start building something real."
-      }
-    },
     "intro_build_tavern": {
       "id": "intro_build_tavern",
       "name": "The First Round",
       "chain": "intro",
-      "chain_order": 3,
+      "chain_order": 2,
       "type": "build",
       "trigger": {
-        "quest_completed": "intro_first_income"
+        "quest_completed": "intro_first_citizen"
       },
       "description": "Every good settlement needs a gathering place.",
       "objectives": [
@@ -82,18 +60,47 @@
           "type": "assign",
           "building": "tavern",
           "count": 1,
-          "description": "Assign a citizen as tavern staff."
+          "description": "Give a citizen a job there."
         }
       ],
       "rewards": {
         "gold": 100,
         "xp": 50,
-        "unlock_quest": "intro_first_quest_board",
-        "unlock_recipe": "forest_mushroom_soup"
+        "unlock_quest": "intro_first_income",
+        "unlock_recipe": "grilled_river_fish"
       },
       "dialogue": {
-        "start": "People need a place to eat, drink, and hear the news. Build a tavern and it'll pay for itself.",
+        "start": "People need a place to eat, drink and hear the news. A tavern pays for itself, once there's someone behind the bar.",
         "complete": "Ahh, now that smells like a real town. I'll be a regular, I promise."
+      }
+    },
+    "intro_first_income": {
+      "id": "intro_first_income",
+      "name": "Earn Your Keep",
+      "chain": "intro",
+      "chain_order": 3,
+      "type": "economy",
+      "trigger": {
+        "quest_completed": "intro_build_tavern"
+      },
+      "description": "The town is on its feet. Time to put a little by.",
+      "objectives": [
+        {
+          "id": "collect_gold",
+          "type": "collect",
+          "resource": "gold",
+          "amount": 100,
+          "description": "Earn 100 gold."
+        }
+      ],
+      "rewards": {
+        "gold": 75,
+        "xp": 30,
+        "unlock_quest": "intro_first_quest_board"
+      },
+      "dialogue": {
+        "start": "A town needs income to grow. Let the gold flow in and see what happens.",
+        "complete": "Now you're talking. With gold in the treasury, we can start building something real."
       }
     },
     "intro_first_quest_board": {
@@ -103,9 +110,9 @@
       "chain_order": 4,
       "type": "progression",
       "trigger": {
-        "quest_completed": "intro_build_tavern"
+        "quest_completed": "intro_first_income"
       },
-      "description": "Citizens are starting to talk. Post a notice to attract more arrivals.",
+      "description": "People are talking about the town. Make room for a few more of them.",
       "objectives": [
         {
           "id": "reach_citizens",
@@ -122,7 +129,7 @@
         "unlock_quest": "npc_chain_aldric_1"
       },
       "dialogue": {
-        "start": "Five people. That's not a hamlet anymore — that's a village in the making.",
+        "start": "Five people, and nobody can call this a hamlet. That's a village in the making.",
         "complete": "Look at that. People are coming. Let's make sure they want to stay."
       }
     },

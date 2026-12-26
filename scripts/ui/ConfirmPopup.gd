@@ -54,6 +54,8 @@ func _build(title: String, rows: Array, confirm_label: String) -> void:
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	UIManager.just_opened()
+	_root.gui_input.connect(func(e: InputEvent): UIManager.backdrop_input(e, null, _on_cancel))     # tapping outside is a no
 	_layer.add_child(_root)
 	var dim := ColorRect.new()
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

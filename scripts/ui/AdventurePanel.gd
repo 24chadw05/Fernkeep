@@ -93,7 +93,7 @@ func _board(list: VBoxContainer) -> void:
 			f.add_child(UIKit.chip("star", "New tale", "gold"))
 		col.add_child(f)
 		var b := UIKit.button("Take it", "green", func(): _pick = id; _go("party"), "", Vector2(150, 84))
-		b.disabled = why != ""
+		b.block(why + "." if why != "" else "")
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 		list.add_child(card)
@@ -119,7 +119,7 @@ func _choose_party(list: VBoxContainer) -> void:
 			else: _party.append(npc)
 			_refresh()
 			settle(), "", Vector2(170, 60))
-		b.disabled = not on and _party.size() >= AdventureManager.MAX_PARTY
+		b.block("Only %d can come along. Ask someone to stay home first." % AdventureManager.MAX_PARTY if not on and _party.size() >= AdventureManager.MAX_PARTY else "")
 		col.add_child(b)
 		g.add_child(card)
 	list.add_child(g)

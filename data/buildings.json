@@ -67,7 +67,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 8,
 							"building_slots": 6,
-							"reward": "Citizen cap raised. Two more building slots."
+							"reward": "Room for more people, and two more plots."
 						},
 						{
 							"level": 3,
@@ -79,7 +79,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 12,
 							"building_slots": 8,
-							"reward": "Citizen cap raised. Market unlocked."
+							"reward": "You can build a Market."
 						}
 					]
 				},
@@ -101,7 +101,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 18,
 							"building_slots": 12,
-							"reward": "Better citizen attribute rolls. Guild hall unlocked."
+							"reward": "You can build a Guild Hall."
 						},
 						{
 							"level": 2,
@@ -113,7 +113,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 24,
 							"building_slots": 14,
-							"reward": "Headhunting unlocked via guild hall. Citizen cap raised."
+							"reward": "Room for more people, and two more plots."
 						},
 						{
 							"level": 3,
@@ -126,7 +126,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 30,
 							"building_slots": 16,
-							"reward": "Magic tower unlocked. City-wide +5% happiness bonus."
+							"reward": "You can build a Magic Tower."
 						}
 					]
 				},
@@ -149,7 +149,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 40,
 							"building_slots": 20,
-							"reward": "Prestige option available. City-wide +10% income."
+							"reward": "You can found a town anew, and carry your renown with you."
 						},
 						{
 							"level": 2,
@@ -162,7 +162,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 50,
 							"building_slots": 24,
-							"reward": "City-wide buffs unlocked. Seasonal bonus events doubled."
+							"reward": "Room for more people, and four more plots."
 						},
 						{
 							"level": 3,
@@ -175,7 +175,7 @@
 							"income_per_minute": 0,
 							"citizen_cap": 65,
 							"building_slots": 30,
-							"reward": "Maximum tier. Full prestige suite available."
+							"reward": "The grandest hall there is, and six more plots."
 						}
 					]
 				}
@@ -1948,7 +1948,7 @@
 			],
 			"max_count": -1,
 			"unlock": {
-				"player_level": 1,
+				"player_level": 3,
 				"count_per_5_levels": true
 			},
 			"description": "Workers quarry stone from open pits and cave tunnels. Each worker produces stone every minute.",

@@ -93,7 +93,7 @@ func _potion(potion_id: String) -> PanelContainer:
 	row.add_child(col)
 	row.add_child(UIKit.cost_line(potion.get("ingredients", {}), 68))
 	var btn := UIKit.button("Brew", "violet", func(): if RecipeManager.start_craft(potion_id): _refresh(); settle(), "", Vector2(140, 70))
-	btn.disabled = blocker != ""
+	btn.block(UIKit.missing(potion.get("ingredients", {})) if blocker == "Missing ingredients." else blocker)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(btn)
 	return card

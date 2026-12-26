@@ -122,9 +122,10 @@ func _fill_info() -> void:
 		col.add_child(chip)
 	col.add_child(UIKit.stat_row("In store", UIKit.num(floorf(ResourceManager.get_amount(_picked)))))
 	col.add_child(UIKit.stat_row("Worth each", UIKit.amount(MarketManager.get_current_value(_picked)), UIKit.GOLD))
-	var uses := _uses(_picked)
+	# what it would fetch is already shown above
+	var uses: Array = ResourceManager.uses_of(_picked).filter(func(u): return not str(u).begins_with("Sells"))
 	if not uses.is_empty():
-		col.add_child(UIKit.section("Used in"))
+		col.add_child(UIKit.section("Used for"))
 		var s := UIKit.scroll()
 		var f := UIKit.flow(6, 6)
 		f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -136,18 +137,6 @@ func _fill_info() -> void:
 		var b := UIKit.button("Take to market", "gold", func(): SignalBus.open_market_panel.emit(BuildingManager.get_buildings_of_type("market")[0]), "", Vector2(0, 68))
 		b.size_flags_vertical = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
 		col.add_child(b)
-
-func _uses(res_id: String) -> Array:
-	var out: Array = []
-	for id in RecipeManager.unlocked_dishes:
-		if DataManager.get_dish(id).get("ingredients", {}).has(res_id):
-			out.append(str(DataManager.get_dish(id).get("name", id)))
-	for id in RecipeManager.unlocked_potions:
-		if DataManager.get_potion(id).get("ingredients", {}).has(res_id):
-			out.append(str(DataManager.get_potion(id).get("name", id)))
-	if res_id in BUILD:
-		out.append("Upgrading buildings")
-	return out
 
 func show_panel() -> void:
 	open_panel()

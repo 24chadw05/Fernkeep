@@ -132,14 +132,17 @@ func _contract(index: int) -> Control:
 	inner.add_child(UIKit.section("Reward"))
 	for w in q["rewards"]:
 		inner.add_child(_line(str(w["res"]), "+%s" % UIKit.num(int(w["qty"])), UIKit.GOLD))
-	var btn: Button
+	var btn: KitButton
 	if claimed:
 		btn = UIKit.button("Delivered", "paper", Callable(), "check", Vector2(0, 74))
 	elif able:
 		btn = UIKit.button("Deliver", "green", func(): _on_deliver(index), "", Vector2(0, 74))
 	else:
 		btn = UIKit.button("Not enough goods", "paper", Callable(), "", Vector2(0, 74))
-	btn.disabled = not able
+	var wanted := {}
+	for r in q["requests"]:
+		wanted[r["res"]] = float(wanted.get(r["res"], 0.0)) + float(r["qty"])
+	btn.block("" if able else ("This one is done. New contracts are posted before long." if claimed else UIKit.missing(wanted)))
 	box.add_child(btn)
 	return card
 

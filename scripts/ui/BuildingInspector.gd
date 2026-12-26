@@ -27,7 +27,7 @@ func _ready() -> void:
 	SignalBus.open_build_menu.connect(_place, CONNECT_DEFERRED)
 	SignalBus.build_menu_closed.connect(_place)
 	BuildingManager.building_upgraded.connect(func(_b): _refresh_if_visible())
-	EconomyManager.gold_changed.connect(func(_g): if visible: _build_footer())
+	EconomyManager.gold_changed.connect(func(_g): _footer_if_visible())
 	get_viewport().size_changed.connect(_place)
 
 	_box = Control.new()
@@ -52,9 +52,9 @@ func _ready() -> void:
 	_scroll = _list.get_parent().get_parent()
 	_footer = UIKit.hbox(10)
 	col.add_child(_footer)
-	var x := UIKit.close_button(_close, 66)
+	var x := UIKit.close_button(_close)
 	x.anchor_left = 1.0; x.anchor_right = 1.0
-	x.offset_left = -62; x.offset_right = 4; x.offset_top = -4; x.offset_bottom = 62
+	x.offset_left = -68; x.offset_right = 4; x.offset_top = -4; x.offset_bottom = 68
 	_box.add_child(x)
 
 	_popup = ConfirmPopup.new()
@@ -81,9 +81,26 @@ func _close() -> void:
 	_tween.tween_property(self, "position:x", WIDTH + 140.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func(): visible = false; position.x = 0.0)
 
+# Never while a finger is on one of its buttons: that press would be lost.
+var _refreshing := false
 func _refresh_if_visible() -> void:
+	if not visible or _refreshing:
+		return
+	_refreshing = true
+	await KitButton.let_go(self)
+	_refreshing = false
 	if visible and current_building:
 		_populate(current_building)
+
+var _footing := false
+func _footer_if_visible() -> void:
+	if not visible or _footing:
+		return
+	_footing = true
+	await KitButton.let_go(self)
+	_footing = false
+	if visible and current_building:
+		_build_footer()
 
 func show_building(building: PlacedBuilding) -> void:
 	if current_building != building:
@@ -304,9 +321,9 @@ func _employee_card(npc: NPC) -> PanelContainer:
 	var acts := UIKit.hbox(8)
 	box.add_child(acts)
 	var up := UIKit.button("Raise", "gold", _show_raise_popup.bind(npc.id), "", Vector2(0, 62))
-	up.disabled = npc.daily_wage >= npc.base_daily_wage * 2.5
-	if up.disabled:
-		up.tooltip_text = "Already earning the most this job can pay"
+	if npc.daily_wage >= npc.base_daily_wage * 2.5:
+		up.block("Already earning the most this job can pay.")
+		up.tooltip_text = up.why
 	acts.add_child(UIKit.expand(up))
 	acts.add_child(UIKit.expand(UIKit.button("Move", "paper", func(): _on_reassign(npc.id), "", Vector2(0, 62))))
 	acts.add_child(UIKit.expand(UIKit.button("Dismiss", "paper", func(): _on_fire(npc.id), "", Vector2(0, 62))))

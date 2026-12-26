@@ -3,13 +3,27 @@ extends Button
 
 # A Button that squashes when pressed and is easier to hit than it looks: on
 # touch the clickable area grows to a full thumb (see MIN_HIT), which lets small
-# buttons sit in dense rows without becoming fiddly.
+# buttons sit in dense rows without becoming fiddly. A thumb also rolls a few
+# millimetres between landing and lifting, so a held button forgives that (ROLL),
+# and a greyed-out one says what's in the way when tapped (why).
 
 const MIN_HIT := 84.0
+const ROLL := 64.0         # how far the finger may wander from where it landed
+
+# Why it's greyed out, in a few words. Without one a tap only shakes it.
+var why := ""
 
 var squash := 0.94
 var hit_grow := true
 var _tw: Tween
+var _held := false:
+	set(v):
+		_held = v
+		if v: _pressing = self
+		elif _pressing == self: _pressing = null
+static var _pressing: KitButton = null      # the one under the finger, if any
+var _press_at := Vector2.ZERO
+var _refused := false      # the finger landed while it was greyed out
 
 func _ready() -> void:
 	button_down.connect(_down)
@@ -59,12 +73,72 @@ func _draw() -> void:
 	draw_texture_rect(_pic, Rect2(Vector2(x + (px - box.x) / 2.0, inner.position.y + (inner.size.y - box.y) / 2.0), box), false,
 		get_theme_color({"pressed": "icon_pressed_color", "hover": "icon_hover_color", "disabled": "icon_disabled_color"}.get(state, "icon_normal_color")))
 
+# Godot drops a press the moment the pointer is outside this.
 func _has_point(p: Vector2) -> bool:
-	var r := Rect2(Vector2.ZERO, size)
-	if hit_grow:
-		r = r.grow_individual(minf(10.0, maxf(0.0, (MIN_HIT - size.x) / 2.0)), minf(10.0, maxf(0.0, (MIN_HIT - size.y) / 2.0)),
-			minf(10.0, maxf(0.0, (MIN_HIT - size.x) / 2.0)), minf(10.0, maxf(0.0, (MIN_HIT - size.y) / 2.0)))
-	return r.has_point(p)
+	return _on_me(p) or (_held and p.distance_to(_press_at) <= ROLL)
+
+func _on_me(p: Vector2) -> bool:
+	if Rect2(Vector2.ZERO, size).has_point(p):
+		return true
+	if not hit_grow:
+		return false
+	var more := ((Vector2(MIN_HIT, MIN_HIT) - size) / 2.0).clampf(0.0, 10.0)
+	if not Rect2(-more, size + more * 2.0).has_point(p):
+		return false
+	# The extra never reaches onto the button next door.
+	var q := get_transform() * p
+	for c in get_parent().get_children():
+		if c != self and c is BaseButton and c.visible and c.get_rect().has_point(q):
+			return false
+	return true
+
+# Runs before Button's own handling, and for greyed-out buttons too. The first
+# finger arrives as a mouse click and then as a touch; the others only as touches.
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT)):
+		return
+	if e.pressed:
+		if not _held or e is InputEventMouseButton:      # a click always starts afresh
+			_held = true
+			_press_at = e.position
+			_refused = disabled
+	elif _held:
+		var near := _has_point(e.position)
+		_held = false
+		if not disabled:
+			return
+		if scale != Vector2.ONE:
+			_up()          # greyed out while held: Button won't say it was let go
+		if _refused and near and not e.canceled:
+			refuse(why)
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_SCROLL_BEGIN:       # the finger is moving the list, not pressing
+			if _held:
+				_held = false
+				_up()
+		NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_EXIT_TREE, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			_held = false
+
+# Returns once no button inside `area` is under a finger. Windows wait for this
+# before rebuilding their rows, or the press would go down with the old button.
+static func let_go(area: Node) -> void:
+	var tree := area.get_tree()
+	var until := Time.get_ticks_msec() + 2000        # in case the lift never arrives
+	while is_instance_valid(_pressing) and is_instance_valid(area) and area.is_ancestor_of(_pressing) and Time.get_ticks_msec() < until:
+		await tree.process_frame
+
+# Greys the button out for a reason, or with "" lets it work again.
+func block(reason: String) -> void:
+	why = reason
+	disabled = reason != ""
+
+# "Not now": a shake, and the reason beside it.
+func refuse(reason: String) -> void:
+	UIKit.shake(self)
+	AudioManager.play("error", 0.05, 250)
+	UIKit.hint(self, reason)
 
 func _down() -> void:
 	if _tw: _tw.kill()

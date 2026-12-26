@@ -126,13 +126,13 @@ static func job_row(npc: NPC, b: PlacedBuilding, on_assign: Callable) -> PanelCo
 	chips.add_child(UIKit.chip("people", "%d/%d" % [b.assigned_staff.size(), b.get_staff_slots()], "plain", "Workers"))
 	col.add_child(chips)
 	row.add_child(col)
-	var btn: Button
+	var btn: KitButton
 	if current:
 		btn = UIKit.button("Works here", "paper", Callable(), "", Vector2(160, 72))
-		btn.disabled = true
+		btn.block("%s already works here." % npc.first_name)
 	elif not b.can_add_staff():
 		btn = UIKit.button("Full", "paper", Callable(), "", Vector2(160, 72))
-		btn.disabled = true
+		btn.block("Every job here is taken.")
 	else:
 		btn = UIKit.button("Assign", "green", func(): on_assign.call(b.id), "", Vector2(160, 72))
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER

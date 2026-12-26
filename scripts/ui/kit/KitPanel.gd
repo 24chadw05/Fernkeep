@@ -10,6 +10,7 @@ var win: KitWindow
 func make_window(title: String, size_: Vector2, accent: String = "red", icon_name: String = "") -> KitWindow:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)     # one was a few units off in the scene, and its ✕ with it
 	win = KitWindow.new()
 	add_child(win)
 	win.setup(title, size_ / 2.0, accent, icon_name)
@@ -26,9 +27,7 @@ func add_dimmer(tap_closes: bool = true) -> void:
 	add_child(_dim)
 	move_child(_dim, 0)
 	if tap_closes:
-		_dim.gui_input.connect(func(e: InputEvent):
-			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-				close_panel())
+		_dim.gui_input.connect(func(e: InputEvent): UIManager.backdrop_input(e, self, close_panel))
 
 var _dim: ColorRect = null
 
@@ -68,6 +67,7 @@ func refresh_if_open(_a = null, _b = null, _c = null) -> void:
 	# Several managers often report the same change; one rebuild a frame is enough.
 	_queued = true
 	await get_tree().process_frame
+	await KitButton.let_go(self)
 	_queued = false
 	if is_open():
 		var keep := win.scroller().scroll_vertical if win._list else 0

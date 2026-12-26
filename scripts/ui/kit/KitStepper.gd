@@ -11,8 +11,8 @@ var value := 1
 var lo := 1
 var hi := 9999
 var _label: Label
-var _minus: Button
-var _plus: Button
+var _minus: KitButton
+var _plus: KitButton
 var _dir := 0
 var _held := 0.0
 var _acc := 0.0
@@ -59,8 +59,12 @@ func set_value(v: int) -> void:
 
 func _show() -> void:
 	_label.text = UIKit.commas(value)
-	_minus.disabled = value <= lo
-	_plus.disabled = value >= hi
+	_minus.block("%s is the fewest." % UIKit.commas(lo) if value <= lo else "")
+	_plus.block("%s is the most." % UIKit.commas(hi) if value >= hi else "")
+	# A button greyed out while held never reports being let go: stop running,
+	# or the number would carry on by itself the next time there was room.
+	if (_dir < 0 and _minus.disabled) or (_dir > 0 and _plus.disabled):
+		_dir = 0
 
 func _process(delta: float) -> void:
 	if _dir == 0:

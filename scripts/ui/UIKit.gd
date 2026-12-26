@@ -298,7 +298,7 @@ static func scroll(horizontal: bool = false) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.scroll_deadzone = 12
+	s.scroll_deadzone = 26      # about 2 mm on a phone: less is a thumb rolling, not a scroll
 	if horizontal:
 		s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	else:
@@ -664,6 +664,18 @@ static func toggle(on: bool, on_change: Callable) -> TextureButton:
 		on_change.call(v))
 	return t
 
+# What a cost ({"gold": 120, "wood": 5}) still lacks, in words; "" if it can be paid.
+static func missing(cost: Dictionary) -> String:
+	var parts: Array = []
+	for r in cost:
+		var short := ceili(float(cost[r]) - (EconomyManager.gold if r == "gold" else ResourceManager.get_amount(r)))
+		if short > 0:
+			parts.append("%s %s" % [commas(short), "gold" if r == "gold" else ResourceManager.get_item_label(r).to_lower()])
+	if parts.is_empty():
+		return ""
+	var last: String = parts.pop_back()
+	return "You still need %s." % (last if parts.is_empty() else ", ".join(PackedStringArray(parts)) + " and " + last)
+
 # "gold 120" price tag that knows whether you can pay it.
 static func price(gold: float, afford: bool = true, prefix: String = "") -> PanelContainer:
 	return chip("gold", prefix + num(gold), "gold" if afford else "red")
@@ -797,9 +809,18 @@ static func pop(c: Control, amount_: float = 1.12) -> void:
 
 static func shake(c: Control) -> void:
 	var x0 := c.position.x
+	var last: Array = c.get_meta("_shake", [])
+	if not last.is_empty() and (last[0] as Tween).is_running():     # tapped again mid-shake: start from where it belongs
+		last[0].kill()
+		x0 = last[1]
 	var tw := c.create_tween()
+	c.set_meta("_shake", [tw, x0])
 	for dx in [-9.0, 8.0, -5.0, 3.0, 0.0]:
 		tw.tween_property(c, "position:x", x0 + dx, 0.045)
+
+# A few words beside a control, gone after a moment. One at a time.
+static func hint(c: Control, text: String) -> void:
+	preload("res://scripts/ui/kit/KitBubble.gd").show_for(c, clean(text))
 
 # List entries fade in one after another (capped, so long lists aren't slow).
 static func stagger(container: Node, step: float = 0.02, max_items: int = 12) -> void:

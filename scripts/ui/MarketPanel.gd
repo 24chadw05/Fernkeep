@@ -100,8 +100,8 @@ func _update_row(res_id: String) -> void:
 	r.price.text = "Buy at %s, sell at %s" % [UIKit.amount(MarketManager.get_unit_buy_price(res_id)), UIKit.amount(MarketManager.get_unit_sell_price(res_id))]
 	r.buy.text = "%s · %s" % ["Order" if MarketManager.is_ordered_good(res_id) else "Buy", UIKit.amount(cost)]
 	r.sell.text = "Sell · %s" % UIKit.amount(gain)
-	r.buy.disabled = not EconomyManager.can_afford(cost)
-	r.sell.disabled = not ResourceManager.can_afford(res_id, float(n))
+	r.buy.block(UIKit.missing({"gold": cost}))
+	r.sell.block("" if ResourceManager.can_afford(res_id, float(n)) else ("You have none to sell." if have <= 0 else "You only have %s." % UIKit.commas(have)))
 	# How today's price compares with the usual one
 	var base := MarketManager.get_base_value(res_id)
 	var swing := MarketManager.get_current_value(res_id) / maxf(base, 0.01) - 1.0

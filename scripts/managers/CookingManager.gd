@@ -34,6 +34,13 @@ signal dish_mastered(dish_id: String)
 
 func _ready() -> void:
 	TimeManager.new_day.connect(_on_new_day)
+	_connect_unlocks.call_deferred()        # UnlockManager loads after this one
+
+# The kitchen opens with somebody already hungry.
+func _connect_unlocks() -> void:
+	UnlockManager.feature_unlocked.connect(func(id: String):
+		if id == "kitchen" and requests.is_empty() and _add_request():
+			emit_signal("requests_changed"))
 
 # ── queries ───────────────────────────────────────────────────────────────────
 
@@ -169,7 +176,7 @@ func _on_new_day(_day: int, _season: String, _year: int) -> void:
 		if int(r.days_left) <= 0 or CitizenManager.get_citizen_by_id(r.npc_id) == null:
 			requests.erase(r)
 		changed = true
-	if has_kitchen() and requests.size() < MAX_REQUESTS and not CitizenManager.citizens.is_empty():
+	if UnlockManager.is_open("kitchen") and requests.size() < MAX_REQUESTS and not CitizenManager.citizens.is_empty():
 		# Usually one new request a day; two when the queue is empty.
 		var wanted = 2 if requests.is_empty() else 1
 		for _i in wanted:
@@ -211,7 +218,7 @@ func _pick_dish() -> String:
 		if dish_id == "comment":
 			continue
 		var dish = DataManager.get_dish(dish_id)
-		if int(dish.get("tavern_tier_required", 1)) > tavern_tier:
+		if int(dish.get("tavern_tier_required", 1)) > tavern_tier or not _within_reach(dish):
 			continue
 		if _is_in_season(dish):
 			seasonal.append(dish_id)
@@ -226,6 +233,34 @@ func _pick_dish() -> String:
 	if not known.is_empty():
 		return known[randi() % known.size()]
 	return ""
+
+# Could the player get everything this dish needs, as the town stands? A new town
+# has no farm and no market, and nobody should ask it for bread.
+func _within_reach(dish: Dictionary) -> bool:
+	for res_id in dish.get("ingredients", {}):
+		if ResourceManager.get_amount(res_id) < float(dish["ingredients"][res_id]) and not _can_get(res_id):
+			return false
+	return true
+
+func _can_get(res_id: String) -> bool:
+	if BuildingManager.has_building_type("market") and MarketManager.goods.has(res_id):
+		return true
+	for b in BuildingManager.placed_buildings:
+		if b.get_level_data().get("resource_production", {}).has(res_id):
+			return true
+	var level: int = ProgressionManager.player_level
+	if UnlockManager.is_open("forage"):
+		var wild: Array = ForageManager.COMMON_POOL + ForageManager.SEASON_POOL.get(TimeManager.get_season_name(), [])
+		for g in ForageManager.GROUNDS.values():
+			if level >= int(g["min_level"]):
+				wild = wild + g["extra"]
+		if wild.any(func(e): return e[0] == res_id):
+			return true
+		if level >= ForageManager.ENCHANTED_MIN_LEVEL and ForageManager.ENCHANTED_BY_SEASON.get(TimeManager.get_season_name(), "") == res_id:
+			return true
+	if UnlockManager.is_open("fish"):
+		return FishingManager.CATCH_TABLE.any(func(f): return f["id"] == res_id and level >= int(f["min_level"]))
+	return false
 
 func _is_in_season(dish: Dictionary) -> bool:
 	var cond = dish.get("unlock", "")

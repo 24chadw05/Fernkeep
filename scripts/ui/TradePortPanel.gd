@@ -74,7 +74,7 @@ func _card(i: int) -> Button:
 	b.theme_type_variation = "RowOn" if i == _selected else "Row"
 	b.custom_minimum_size = Vector2(190, 176 if UIManager.is_compact() else 252)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.disabled = sold
+	b.block("Sold out." if sold else "")
 	b.pressed.connect(func(): _selected = i; _qty = 1; _pay_id = ""; _refresh(); settle())
 	var col := UIKit.vbox(5, BoxContainer.ALIGNMENT_CENTER)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -166,7 +166,7 @@ func _build_trade() -> void:
 func _update() -> void:
 	(_get_slot.get_meta("label") as Label).text = str(_qty)
 	if _pay_id == "":
-		_btn.disabled = true
+		_btn.block("Your stores are empty, so there's nothing to give.")
 		(_pay_slot.get_meta("label") as Label).text = ""
 		return
 	var pay: int = TradePortManager.get_pay_qty(_selected, _qty, _pay_id)
@@ -176,7 +176,7 @@ func _update() -> void:
 	l.add_theme_color_override("font_color", UIKit.CREAM if have >= pay else UIKit.CREAM_RED)
 	_pay_have.text = "have %d" % have
 	_pay_have.add_theme_color_override("font_color", UIKit.MUTED if have >= pay else UIKit.RED)
-	_btn.disabled = have < pay
+	_btn.block(UIKit.missing({_pay_id: pay}))
 
 func _on_trade() -> void:
 	if _pay_id == "":

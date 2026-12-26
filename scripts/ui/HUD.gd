@@ -13,6 +13,8 @@ extends CanvasLayer
 # are part of the contract.
 
 const CHIP_HEIGHT := 62.0
+# Dock buttons that aren't there until UnlockManager says so.
+const GATED: Array = ["ledger", "quests", "kitchen", "forage", "fish"]
 
 var top_bar: HBoxContainer
 var dock: HBoxContainer
@@ -80,7 +82,8 @@ func _ready() -> void:
 	BuildingManager.building_placed.connect(func(_b): _update_people(); _update_dock())
 	BuildingManager.building_removed.connect(func(_b): _update_people(); _update_dock())
 	BuildingManager.building_upgraded.connect(func(_b): _update_people())
-	ProgressionManager.level_up.connect(func(_l, _u): _update_level(); UIKit.pop(_level_ring, 1.3))
+	ProgressionManager.level_up.connect(func(l, _u): _update_level(); UIKit.pop(_level_ring, 1.3); _announce_level(l))
+	UnlockManager.feature_unlocked.connect(func(_id): refresh_dock(); _update_events())
 	ProgressionManager.xp_gained.connect(func(_a, _t): _update_level())
 	ReputationManager.reputation_changed.connect(func(_r): _update_fame())
 	TimeManager.new_day.connect(func(_d, _s, _y): _update_day())
@@ -101,6 +104,12 @@ func _ready() -> void:
 	SignalBus.show_notification_timed.connect(func(m, d): _on_notification(m, d, true))
 	SaveManager.game_loaded.connect(_refresh_all)
 	SaveManager.saved.connect(_on_game_saved)
+	TutorialManager.finished.connect(func():
+		if _held_level > 0 and not SaveManager.at_title:
+			var l := _held_level
+			_held_level = 0
+			if l == ProgressionManager.player_level:
+				_announce_level.call_deferred(l))
 	_watch_inspector.call_deferred()
 	_refresh_all()
 	_layout()
@@ -156,7 +165,7 @@ func _build_top_bar() -> void:
 	_left.move_child(_level_ring, 0)
 	_level_ring.z_index = 1
 	top_bar.add_child(UIKit.spacer(14, 1))
-	_add_chip(top_bar, "gold", "gold", "GoldChip", true, func(): SignalBus.open_revenue_panel.emit())
+	_add_chip(top_bar, "gold", "gold", "GoldChip", true, _tap_gold)
 	_add_pin(top_bar)
 	_add_chip(top_bar, "wood", "wood", "WoodChip", false, func(): SignalBus.open_inventory_panel.emit())
 	_add_pin(top_bar)
@@ -232,6 +241,16 @@ func _add_chip(parent: Control, id: String, icon: String, node_name: String, two
 		col.add_child(sub)
 	parent.add_child(box)
 	_chips[id] = {"box": box, "label": main, "sub": sub, "value": NAN, "tween": null}
+
+# The purse opens the Ledger, once there is one.
+func _tap_gold() -> void:
+	if UnlockManager.is_open("ledger"):
+		UnlockManager.mark_used("ledger")
+		refresh_dock()
+		SignalBus.open_revenue_panel.emit()
+	elif not _toast_active:
+		SignalBus.show_notification_timed.emit("%s gold is held until payday. The Ledger opens at level %d." % [
+			UIKit.num(EconomyManager.pending_revenue), int(UnlockManager.FEATURES["ledger"]["level"])], 2.4)
 
 func _add_pin(parent: Control) -> Control:
 	var line := ColorRect.new()
@@ -345,6 +364,9 @@ func _build_dock() -> void:
 	_add_dock_button("menu", "MenuButton", "settings", "Menu", _open_menu)
 	for id in ["kitchen", "forage", "fish", "quests"]:
 		_badges[id] = UIKit.attach_badge(_dock_buttons[id], Vector2(-2, -4))
+	for id in GATED:
+		_dock_buttons[id].visible = false
+		_dock_buttons[id].pressed.connect(func(): UnlockManager.mark_used(id); _show_new(id, false))
 
 # Build is the one thing a founder does most, so it stands proud of the tray.
 func _add_build_button() -> void:
@@ -403,7 +425,12 @@ func _slide_dock() -> void:
 	_dock_tween.tween_property(_dock_holder, "position:x", _root.size.x / 2.0 - (275.0 if _side_open and not away else 0.0), 0.22) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_dock_tween.tween_property(_events, "modulate:a", 0.0 if _build_open else 1.0, 0.15)
+	# Faded isn't gone: a hidden tag must not catch taps meant for the drawer.
 	_events.visible = true
+	if _build_open:
+		_dock_tween.tween_callback(func(): _events.visible = false).set_delay(0.15)
+	for b: Button in [_festival_button, _caravan_button]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if _build_open else Control.MOUSE_FILTER_STOP
 	if away:
 		_dock_tween.chain().tween_callback(func(): dock.visible = false; _dock_tray.visible = false)
 
@@ -436,7 +463,7 @@ func _event_button(role: String, icon: String, on_press: Callable) -> Button:
 	return b
 
 func _update_events() -> void:
-	_festival_button.visible = FestivalManager.is_available()
+	_festival_button.visible = FestivalManager.is_available() and UnlockManager.is_open("festival")
 	if _festival_button.visible:
 		_festival_button.text = UIKit.clean(FestivalManager.current_festival_name())
 	_caravan_button.visible = CaravanManager.active
@@ -509,7 +536,7 @@ func _on_road_mode() -> void:
 	_place_thumb.visible = false
 	_place_cancel.visible = false
 	_place_button.text = "Done"
-	_place_button.disabled = false
+	(_place_button as KitButton).block("")
 	_place_label.text = "Drag across the map. Use two fingers to move the view." if OS.has_feature("mobile") else "Drag across the map. Right-click to finish."
 	_place_label.add_theme_color_override("font_color", UIKit.CREAM)
 	_place_icon.texture = UIKit.glyph("info")
@@ -579,7 +606,7 @@ func _update_place_hint() -> void:
 	_place_label.add_theme_color_override("font_color", col)
 	_place_icon.texture = UIKit.glyph(g)
 	_place_icon.modulate = col
-	_place_button.disabled = not ok
+	(_place_button as KitButton).block("" if ok else text)
 
 # ── toast (urgent messages only; everything else goes to the news) ──────────
 
@@ -593,7 +620,10 @@ func _build_toast() -> void:
 	_toast_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_layer.add_child(_toast_holder)
 
+var _toast_msg := ""         # what is showing now
 func _on_notification(message: String, duration: float, urgent: bool) -> void:
+	if (_toast_active and message == _toast_msg) or _toast_queue.any(func(e): return e.get("msg", "") == message):
+		return
 	_toast_queue.append({"msg": message, "dur": duration, "urgent": urgent})
 	if not _toast_active:
 		_show_next_toast()
@@ -604,28 +634,37 @@ func _show_next_toast() -> void:
 		return
 	_toast_active = true
 	var item: Dictionary = _toast_queue.pop_front()
+	_toast_msg = str(item.get("msg", ""))
 	var box := UIKit.card("Tray")
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	if item.has("level"):
+		await _run_toast(box, _level_banner(int(item.level)), 4.5)
+		_show_next_toast()
+		return
 	var row := UIKit.hbox(14)
 	row.add_child(UIKit.glyph_rect("warn" if item.urgent else "info", 34, UIKit.CREAM_GOLD))
 	var text := UIKit.label(UIKit.clean(str(item.msg)), "LightBody")
 	# Wrap only when it's long; short toasts hug their text.
 	var w: float = text.get_theme_font("font", "Label").get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var over_window := UIManager.window_open()     # then it must not hide what's being read
-	var most := 1000.0 if over_window else 620.0
+	var most := 1000.0 if UIManager.window_open() else 620.0
 	if w > most:
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.custom_minimum_size = Vector2(most, 0)
 	row.add_child(text)
-	box.add_child(UIKit.margin(row, 6, 4))
+	await _run_toast(box, row, float(item.dur))
+	_show_next_toast()
+
+func _run_toast(box: Control, content: Control, seconds: float) -> void:
+	var over_window := UIManager.window_open()     # then it must not hide what's being read
+	box.add_child(UIKit.margin(content, 6, 4))
 	_toast_holder.add_child(box)
 	box.modulate.a = 0.0
 	var y0 := (6.0 if over_window else 150.0) + UIManager.safe_insets().y
 	# Out of the way of whatever opens while it's up: at the top edge over a
 	# window, just under the header on a trip
 	var follow := func():
-		var want := 96.0 if UIManager.window_open(true) else (6.0 if over_window or UIManager.window_open() else 150.0)
+		var want := 96.0 if UIManager.window_open(true) else (6.0 if over_window or UIManager.window_open() else maxf(150.0, _coach_bottom()))
 		_toast_holder.position.y = want - (6.0 if over_window else 150.0)
 	follow.call()
 	get_tree().process_frame.connect(follow)
@@ -633,13 +672,64 @@ func _show_next_toast() -> void:
 	var tw := box.create_tween()
 	tw.tween_property(box, "position:y", y0, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(box, "modulate:a", 1.0, 0.14)
-	tw.tween_interval(float(item.dur))
+	tw.tween_interval(seconds)
 	tw.tween_property(box, "modulate:a", 0.0, 0.18)
 	tw.parallel().tween_property(box, "position:y", y0 - 24.0, 0.18)
 	await tw.finished
 	get_tree().process_frame.disconnect(follow)
 	box.queue_free()
-	_show_next_toast()
+
+# Messages sit under the opening's coach card, never on top of it.
+func _coach_bottom() -> float:
+	var coach := get_node_or_null("../../TutorialOverlay")
+	if coach == null or not TutorialManager.active or not coach._card.is_visible_in_tree():
+		return 0.0
+	return coach._card.get_global_rect().end.y - UIManager.safe_insets().y + 10.0
+
+# ── a new level: what has just opened ────────────────────────────────────────
+
+# Lessons wait until every message on screen has been read.
+func announcing() -> bool:
+	return _toast_active
+
+# During the opening the coach card is speaking; the news waits for it to finish.
+var _held_level := 0
+func _announce_level(level: int) -> void:
+	if TutorialManager.active:
+		_held_level = level
+		return
+	_toast_queue.push_front({"level": level})
+	if not _toast_active:
+		_show_next_toast()
+
+# Two levels at once share one banner.
+func _level_banner(level: int) -> Control:
+	var from := level
+	for t in _toast_queue.filter(func(e): return e.has("level")):
+		from = mini(from, int(t.level))
+		level = maxi(level, int(t.level))
+	_toast_queue = _toast_queue.filter(func(e): return not e.has("level"))
+	var col := UIKit.vbox(6)
+	var top := UIKit.hbox(12, BoxContainer.ALIGNMENT_CENTER)
+	top.add_child(UIKit.icon_rect("level", 40))
+	top.add_child(UIKit.label("Level %d" % level, "LightTitle"))
+	col.add_child(top)
+	var news: Array = []
+	for l in range(from, level + 1):
+		news.append_array(ProgressionManager.unlocks_at(l))
+	if news.is_empty():
+		col.add_child(UIKit.centered(UIKit.label("Your town is growing.", "HudLabel")))
+		return col
+	var row := UIKit.hbox(20, BoxContainer.ALIGNMENT_CENTER)
+	for u in news.slice(0, 4):
+		var one := UIKit.hbox(8)
+		one.add_child(UIKit.rect(UIKit.building_thumb(u["building"]) if u.has("building") else UIKit.icon(u["icon"]), 44))
+		one.add_child(UIKit.label(u["name"] if u.get("needs", "") == "" else "%s, with a %s" % [u["name"], u["needs"]], "HudLabel"))
+		row.add_child(one)
+	if news.size() > 4:
+		row.add_child(UIKit.label("and %d more" % (news.size() - 4), "HudSub"))
+	col.add_child(row)
+	return col
 
 # ── values ───────────────────────────────────────────────────────────────────
 
@@ -654,7 +744,7 @@ func _refresh_all() -> void:
 	_update_day()
 	_update_badges()
 	_update_buffs()
-	_update_dock()
+	_update_dock(true)
 	_update_events()
 	call_deferred("_fit_top_bar")
 
@@ -736,10 +826,67 @@ func _update_badges() -> void:
 	_set_badge("quests", QuestManager.active_quests.size())
 
 func _set_badge(id: String, n: int) -> void:
+	if id in GATED and _dock_buttons[id].has_node("NewTag"):
+		n = 0          # one tag at a time
 	UIKit.set_badge(_badges[id], n)
 
-func _update_dock() -> void:
-	_dock_buttons["kitchen"].visible = CookingManager.has_kitchen()
+func refresh_dock() -> void:
+	_update_dock()
+
+# Shows what has opened. quiet: a town just loaded has nothing new to slide in.
+func _update_dock(quiet: bool = false) -> void:
+	for id in GATED:
+		var b: Button = _dock_buttons[id]
+		var on := UnlockManager.is_open(id)
+		if on and not b.visible:
+			b.visible = true
+			if not quiet and is_inside_tree():
+				_slide_in(b)
+		elif not on:
+			b.visible = false
+		_show_new(id, on and UnlockManager.is_new(id))
+
+# The dock makes room, and the newcomer rises into it.
+func _slide_in(b: Button) -> void:
+	b.custom_minimum_size.x = 0.0
+	b.clip_contents = true
+	b.modulate.a = 0.0
+	var tw := b.create_tween()
+	tw.tween_interval(0.25)
+	tw.tween_property(b, "custom_minimum_size:x", 92.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): b.clip_contents = false)
+	tw.tween_property(b, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_callback(func(): UIKit.pop(b, 1.18); AudioManager.play("sparkle", 0.0, 0))
+
+# A soft glow and a "New" tag until it has been opened once.
+func _show_new(id: String, on: bool) -> void:
+	var b: Button = _dock_buttons[id]
+	var tag: Control = b.get_node_or_null("NewTag")
+	if on == (tag != null):
+		return
+	if not on:
+		for n in ["NewTag", "NewGlow"]:
+			var c := b.get_node(n)
+			b.remove_child(c)
+			c.queue_free()
+		_update_badges()
+		return
+	var glow := UIKit.rect(UIKit.tex("glow"), 0, Color(1.0, 0.82, 0.38, 0.55))
+	glow.name = "NewGlow"
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.offset_left = -14; glow.offset_right = 14; glow.offset_top = -20; glow.offset_bottom = 6
+	glow.show_behind_parent = true
+	b.add_child(glow)
+	var tw := glow.create_tween().set_loops()
+	tw.tween_property(glow, "modulate:a", 0.95, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(glow, "modulate:a", 0.45, 0.9).set_trans(Tween.TRANS_SINE)
+	var plate := UIKit.badge("New")
+	plate.name = "NewTag"
+	plate.anchor_left = 0.5; plate.anchor_right = 0.5
+	plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	plate.offset_top = -14
+	b.add_child(plate)
+	_update_badges()
 
 # Active bonuses as small tags with the days they have left.
 var _buff_key := ""

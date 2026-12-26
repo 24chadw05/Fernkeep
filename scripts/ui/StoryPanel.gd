@@ -46,6 +46,10 @@ func _ready() -> void:
 	col.add_child(_text)
 	_choices = UIKit.vbox(10)
 	col.add_child(_choices)
+	# Leaving never loses anything: a question left open waits among the quests.
+	var x := UIKit.close_button(_done)
+	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(x)
 	QuestManager.quest_started.connect(func(q): _add(q, "start"))
 	QuestManager.quest_completed.connect(func(q): _add(q, "complete"))
 	TimeManager.clock_set.connect(func(): _queue.clear())   # another town, other people
@@ -73,7 +77,7 @@ func _busy() -> bool:
 	if SignalBus.build_mode_active or TutorialManager.active:
 		return true
 	for c in get_parent().get_children():
-		if c != self and c is Control and c.visible and (c.name in UIManager.EXCLUSIVE or c.name in ["BuildMenu", "TitleScreen", "WelcomeBackPanel", "EscapeMenu", "SettingsPanel", "SaveSlotsPanel"]):
+		if c != self and c is Control and c.visible and (c.name in UIManager.EXCLUSIVE or c.name in ["BuildMenu", "TitleScreen", "WelcomeBackPanel", "EscapeMenu", "SettingsPanel", "SaveSlotsPanel", "LessonPanel", "GuidePanel"]):
 			return true
 	return false
 
@@ -129,12 +133,18 @@ func _offer() -> void:
 		_choices.add_child(row)
 
 func _answer(i: int) -> void:
+	if _now.is_empty():
+		return               # already on the way out
 	var c := QuestManager.choose(str(_now["quest"]["id"]), i)
 	AudioManager.play("star")
 	_show({"quest": _now["quest"], "part": "reply", "text": str(c.get("reply", "So be it."))})
 
 func _done() -> void:
+	if _now.is_empty():
+		return
 	_now = {}
+	if _typing:
+		_typing.kill()
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_box, "modulate:a", 0.0, 0.15)
 	tw.tween_property(_dim, "modulate:a", 0.0, 0.15)

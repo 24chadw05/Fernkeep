@@ -201,10 +201,10 @@ func _pick(b: Button, what: Dictionary) -> void:
 	_fade(b)
 	_spend(PICK)
 
-func _search(b: Button, pic: Control, what: Dictionary) -> void:
+func _search(b: KitButton, pic: Control, what: Dictionary) -> void:
 	if b.disabled or _over:
 		return
-	b.disabled = true
+	b.block("You've searched here.")
 	AudioManager.play("chop", 0.2, 0)
 	for c in b.get_children():
 		if c != pic:

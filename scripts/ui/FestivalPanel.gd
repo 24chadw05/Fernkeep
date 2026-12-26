@@ -33,7 +33,8 @@ func _refresh() -> void:
 	list.add_child(UIKit.note("%s: %s" % [f.get("buff_name", "Festive cheer"), f.get("buff_desc", "")], "violet", "sparkle"))
 	var blocker := FestivalManager.host_blocker()
 	var b := UIKit.button("Host the festival" if blocker == "" else blocker, "violet" if blocker == "" else "paper", _on_host, "", Vector2(0, 88))
-	b.disabled = blocker != ""
+	var short := UIKit.missing(f.get("cost", {}))
+	b.block(short if blocker != "" and not FestivalManager.hosted and short != "" else blocker)
 	win.footer.add_child(UIKit.expand(b))
 
 func _on_host() -> void:

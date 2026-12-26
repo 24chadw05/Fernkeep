@@ -69,7 +69,7 @@ func _card(id: String, info: Dictionary, left: int) -> Control:
 		row.add_child(c)
 	else:
 		var b := UIKit.button("Go", "green", _go.bind(id), "", Vector2(150, 84))
-		b.disabled = left <= 0
+		b.block("No trips left today. One comes back each morning." if left <= 0 else "")
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	return card

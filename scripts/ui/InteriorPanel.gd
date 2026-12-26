@@ -106,7 +106,7 @@ func _card(item: Dictionary) -> Control:
 			f.add_child(UIKit.chip(r, UIKit.num(need), "plain" if ResourceManager.can_afford(r, need) else "red", ResourceManager.get_item_label(r)))
 		buy.add_child(f)
 		var b := UIKit.button("Buy", "green", func(): InteriorManager.buy(building, item["id"]), "", Vector2(120, 68))
-		b.disabled = why != ""
+		b.block(UIKit.missing({"gold": item["gold"]}.merged(item["resources"])) if why != "" else "")
 		b.tooltip_text = why
 		buy.add_child(b)
 		col.add_child(buy)

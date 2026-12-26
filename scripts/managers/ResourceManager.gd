@@ -56,6 +56,88 @@ func get_item_label(resource_id: String) -> String:
 func get_item_icon_path(resource_id: String) -> String:
 	return ITEM_INFO.get(resource_id, {}).get("icon", "")
 
+# ── what is it for? ──────────────────────────────────────────────────────────
+
+# What a good is used for, in short phrases, worked out from the game's own data
+# so it can't go stale: ["Building and upgrades", "Cooking: Bread and Cheese",
+# "Sells for about 7"]. Dishes and potions are named once their recipe is known.
+func uses_of(resource_id: String) -> Array:
+	var out: Array = []
+	var recipes: Dictionary = DataManager.recipes
+	_add_building_use(out, resource_id)
+	_add_recipe_use(out, "Cooking", resource_id, recipes.get("dishes", {}), RecipeManager.unlocked_dishes)
+	_add_recipe_use(out, "Potions", resource_id, recipes.get("potions", {}), RecipeManager.unlocked_potions)
+	for type in RoadManager.ROAD_COSTS:
+		if RoadManager.ROAD_COSTS[type].has(resource_id) or RoadManager.BRIDGE_COSTS[type].has(resource_id):
+			out.append("Roads and bridges")
+			break
+	if _in_any_room(resource_id):
+		out.append("Furnishing rooms")
+	var fairs: Array = []
+	for season in FestivalManager.FESTIVALS:
+		var f: Dictionary = FestivalManager.FESTIVALS[season]
+		if f["cost"].has(resource_id):
+			fairs.append(str(f["name"]).trim_prefix("The "))
+	if not fairs.is_empty():
+		out.append("Festivals: %s" % ", ".join(PackedStringArray(fairs)))
+	for q in QuestManager.active_quests:
+		for o in DataManager.get_quest(str(q)).get("objectives", []):
+			if o.get("type", "") == "gather" and str(o.get("ingredient", "")) == resource_id:
+				out.append("Quest: %s" % DataManager.get_quest(str(q)).get("name", q))
+	var worth := MarketManager.get_unit_sell_price(resource_id)
+	if worth > 0.0:
+		out.append("Sells for about %d" % maxi(1, roundi(worth)))
+	return out
+
+func _add_recipe_use(out: Array, what: String, resource_id: String, all: Dictionary, known: Array) -> void:
+	var names: Array = []
+	var later := false
+	for id in all:
+		if all[id] is Dictionary and all[id].get("ingredients", {}).has(resource_id):
+			if id in known:
+				# what they could make today comes first
+				if what == "Cooking" and CookingManager._within_reach(all[id]):
+					names.push_front(str(all[id].get("name", id)))
+				else:
+					names.append(str(all[id].get("name", id)))
+			else:
+				later = true
+	if names.size() > 2 or ", ".join(PackedStringArray(names)).length() > 34:
+		out.append("%s: %s" % [what, names[0]] + (" and %d more" % (names.size() - 1) if names.size() > 1 else ""))
+	elif not names.is_empty():
+		out.append("%s: %s" % [what, ", ".join(PackedStringArray(names))])
+	elif later:
+		out.append("%s: a recipe to find" % what)
+
+# Names the buildings when only one or two are made with it.
+func _add_building_use(out: Array, resource_id: String) -> void:
+	var build: Array = []
+	var upgrades := false
+	var all: Dictionary = DataManager.buildings.get("buildings", {})
+	for id in all:
+		for t in all[id].get("tiers", []):
+			for l in t.get("levels", []):
+				if not l.get("resource_cost", {}).has(resource_id):
+					continue
+				if int(t.get("tier", 1)) == 1 and int(l.get("level", 1)) == 1:
+					build.append(str(all[id].get("name", id)))
+				else:
+					upgrades = true
+	if build.size() > 2:
+		out.append("Building and upgrades")
+	elif not build.is_empty():
+		out.append("Building: %s" % " and ".join(PackedStringArray(build)))
+	elif upgrades:
+		out.append("Upgrading buildings")
+
+func _in_any_room(resource_id: String) -> bool:
+	for room in InteriorManager.rooms.values():
+		if room is Dictionary:
+			for item in room.get("items", []):
+				if item.get("resources", {}).has(resource_id):
+					return true
+	return false
+
 signal resource_changed(resource_id: String, new_amount: float)
 
 func reset() -> void:

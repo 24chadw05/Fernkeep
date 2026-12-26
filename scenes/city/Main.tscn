@@ -39,6 +39,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/TripPanel.tscn" id="43_trippanel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/StoryPanel.tscn" id="44_storypanel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TitleScreen.tscn" id="45_titlescreen"]
+[ext_resource type="PackedScene" path="res://scenes/ui/GuidePanel.tscn" id="46_guidepanel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/LessonPanel.tscn" id="47_lessonpanel"]
 [ext_resource type="Script" path="res://scripts/systems/Atmosphere.gd" id="38_atmosphere"]
 [ext_resource type="Script" path="res://scripts/systems/Wildlife.gd" id="39_wildlife"]
 
@@ -231,6 +233,18 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="StoryPanel" parent="CanvasLayer" instance=ExtResource("44_storypanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GuidePanel" parent="CanvasLayer" instance=ExtResource("46_guidepanel")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LessonPanel" parent="CanvasLayer" instance=ExtResource("47_lessonpanel")]
 layout_mode = 3
 anchors_preset = 15
 grow_horizontal = 2

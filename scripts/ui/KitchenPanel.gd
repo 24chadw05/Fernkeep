@@ -53,6 +53,10 @@ var _hint: Label
 func _ready() -> void:
 	make_window("The Kitchen", Vector2(1160, 860), "red", "food")
 	add_dimmer(false)
+	# Tapping outside closes the orders, but never a dish that's on the stove.
+	_dim.gui_input.connect(func(e: InputEvent):
+		if phase == Phase.BOARD or phase == Phase.RESULT:
+			UIManager.backdrop_input(e, self, close_panel))
 	SignalBus.open_kitchen_panel.connect(show_panel)
 	# Not resource_changed: producing buildings fire it every second, which would
 	# rebuild the board (and reset its scroll) constantly. The board re-reads
@@ -145,7 +149,7 @@ func _request_card(req: Dictionary) -> Control:
 	var need := CookingManager.missing_ingredients(req)
 	var cook := UIKit.button("Cook", "green", _start_cooking.bind(int(req.id)), "", Vector2(150, 84))
 	cook.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cook.disabled = not need.is_empty()
+	cook.block(UIKit.missing(dish.get("ingredients", {})) if not need.is_empty() else "")
 	row.add_child(cook)
 	return card
 

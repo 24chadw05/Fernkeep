@@ -105,9 +105,9 @@ func _ready() -> void:
 	_content = UIKit.hbox(10)
 	_scroll.add_child(UIKit.margin(_content, 4, 2, 4, 2))
 
-	var x := UIKit.close_button(_close, 70)
+	var x := UIKit.close_button(_close)
 	x.anchor_left = 1.0; x.anchor_right = 1.0
-	x.offset_left = -72; x.offset_right = -2; x.offset_top = -4; x.offset_bottom = 66
+	x.offset_left = -74; x.offset_right = -2; x.offset_top = -4; x.offset_bottom = 68
 	_box.add_child(x)
 
 	# While you place a building or paint a road the drawer ducks out of the way
@@ -265,7 +265,7 @@ func _build_road_items() -> void:
 
 # ── cards ────────────────────────────────────────────────────────────────────
 
-func _make_building_card(id: String) -> Button:
+func _make_building_card(id: String) -> KitButton:
 	var data: Dictionary = DataManager.get_building(id)
 	if data.is_empty():
 		return null
@@ -297,18 +297,20 @@ func _make_building_card(id: String) -> Button:
 	var facts := "%d×%d" % [int(size[0]), int(size[1])]
 	if income > 0.0:
 		facts += " · earns %s a day" % UIKit.amount(income)
-	var card := _make_card(str(data.get("name", id)), thumb, bits, why, func(): _on_building_selected(id), facts)
+	var card := _make_card(str(data.get("name", id)), thumb, bits, why, Callable(), facts)
+	if open:
+		card.pressed.connect(func(): _on_building_selected(id, card))
 	card.tooltip_text = str(data.get("description", ""))
 	return card
 
-func _make_card(title: String, thumb: Texture2D, bits: Array, lock_reason: String, on_press: Callable, facts: String = "") -> Button:
+func _make_card(title: String, thumb: Texture2D, bits: Array, lock_reason: String, on_press: Callable, facts: String = "") -> KitButton:
 	var b := KitButton.new()
 	b.theme_type_variation = "Row"
 	b.custom_minimum_size = CARD
 	b.squash = 0.96
 	var locked := lock_reason != ""
-	b.disabled = locked
-	if not locked:
+	b.block(("Needs " if lock_reason.begins_with("Town Hall") else "") + lock_reason + "." if locked else "")
+	if on_press.is_valid() and not locked:
 		b.pressed.connect(on_press)
 	var col := UIKit.vbox(2, BoxContainer.ALIGNMENT_CENTER)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -366,9 +368,10 @@ func _describe_unlock(condition, building_id: String) -> String:
 		if condition.has("count_per_5_levels"):
 			var base = int(condition.get("player_level", 1))
 			var allowed = 1 + int((ProgressionManager.player_level - base) / 5.0)
-			parts.append("One more at level %d" % [
-				base + allowed * 5
-			])
+			if ProgressionManager.player_level < base:
+				parts.append("Reach level %d" % base)
+			else:
+				parts.append("One more at level %d" % (base + allowed * 5))
 		else:
 			parts.append("Reach level %d" % int(condition["player_level"]))
 	if condition.has("town_hall_level"):
@@ -383,7 +386,12 @@ func _describe_unlock(condition, building_id: String) -> String:
 
 # ── choosing ─────────────────────────────────────────────────────────────────
 
-func _on_building_selected(building_id: String) -> void:
+func _on_building_selected(building_id: String, card: KitButton = null) -> void:
+	# Say what's missing now, not after they've found a spot for it.
+	var short := BuildingManager.get_build_blocker(building_id)
+	if short != "" and card:
+		card.refuse(short)
+		return
 	var variants: Array = SPRITE_VARIANTS.get(building_id, [])
 	if variants.size() <= 1 or not _sprite_panel:
 		var path: String = variants[0]["path"] if not variants.is_empty() else ""

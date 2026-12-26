@@ -136,7 +136,7 @@ func _show_casts() -> void:
 func _set_action(text: String, role: String, on: bool) -> void:
 	_action.text = text
 	UIKit.set_role(_action, role)
-	_action.disabled = not on
+	_action.block("" if on else ("Nothing on the line yet." if state == State.WAITING else "That was your last cast."))
 
 func _set_state(new_state: int) -> void:
 	state = new_state

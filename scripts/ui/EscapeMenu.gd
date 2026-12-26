@@ -4,13 +4,13 @@ extends KitPanel
 # next brings this up.
 
 func _ready() -> void:
-	make_window("Fernkeep", Vector2(520, 640), "red")
+	make_window("Fernkeep", Vector2(520, 730), "red")
 	SignalBus.close_all_panels.disconnect(close_panel)
 	add_dimmer()
 	var col := UIKit.vbox(12, BoxContainer.ALIGNMENT_CENTER)
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	win.body.add_child(col)
-	for e in [["Back to town", "green", "", close_panel], ["Save now", "paper", "save", _on_save], ["Towns", "paper", "book", _on_new_save],
+	for e in [["Back to town", "green", "", close_panel], ["Save now", "paper", "save", _on_save], ["Guide", "paper", "book", _on_guide], ["Towns", "paper", "town", _on_new_save],
 			["Settings", "paper", "settings", _on_settings], ["Save and quit", "paper", "", _on_quit]]:
 		if e[0] == "Save and quit" and OS.has_feature("mobile"):
 			continue        # a phone app is left, not quit; leaving saves
@@ -48,6 +48,11 @@ func _on_save() -> void:
 
 func _on_new_save() -> void:
 	var panel = get_node_or_null("../SaveSlotsPanel")
+	if panel:
+		panel.open()
+
+func _on_guide() -> void:
+	var panel = get_node_or_null("../GuidePanel")
 	if panel:
 		panel.open()
 

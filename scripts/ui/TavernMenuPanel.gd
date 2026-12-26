@@ -97,12 +97,13 @@ func _dish(dish_id: String, on_menu: bool) -> PanelContainer:
 		col.add_child(UIKit.label("Needs a Tier %s tavern" % KitBuilding.TIER_NAMES[clampi(tier, 0, 3)], "Small", UIKit.AMBER))
 	row.add_child(col)
 	row.add_child(UIKit.cost_line(dish.get("ingredients", {}), 68))
-	var btn: Button
+	var btn: KitButton
 	if on_menu:
 		btn = UIKit.button("Remove", "paper", func(): b.remove_menu_dish(dish_id); _refresh(); settle(), "", Vector2(140, 70))
 	else:
 		btn = UIKit.button("Add", "green", func(): if b.add_menu_dish(dish_id): _refresh(); settle(), "", Vector2(140, 70))
-		btn.disabled = not b.can_add_menu_dish() or b.tier < tier
+		btn.block("Needs a Tier %s tavern." % KitBuilding.TIER_NAMES[clampi(tier, 0, 3)] if b.tier < tier
+			else ("The menu is full. Remove a dish first." if not b.can_add_menu_dish() else ""))
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(btn)
 	return card

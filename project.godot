@@ -49,6 +49,7 @@ InteriorManager="*res://scripts/managers/InteriorManager.gd"
 StallManager="*res://scripts/managers/StallManager.gd"
 AdventureManager="*res://scripts/managers/AdventureManager.gd"
 TutorialManager="*res://scripts/managers/TutorialManager.gd"
+UnlockManager="*res://scripts/managers/UnlockManager.gd"
 AudioManager="*res://scripts/managers/AudioManager.gd"
 UIManager="*res://scripts/managers/UIManager.gd"
 

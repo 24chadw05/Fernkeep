@@ -22,19 +22,6 @@ const XP_REWARDS = {
 	"fishing_trip":       12.0,
 }
 
-# Unlocks per level
-const LEVEL_UNLOCKS = {
-	2:  "Second house slot",
-	3:  "Market unlocked",
-	4:  "Farm unlocked",
-	5:  "Second farm slot",
-	6:  "Guild hall unlocked",
-	7:  "Magic tower unlocked",
-	8:  "Third house slot",
-	9:  "Tavern upgrade available",
-	10: "Map expansion 1",
-}
-
 signal level_up(new_level: int, unlock: String)
 signal xp_gained(amount: float, new_total: float)
 
@@ -52,11 +39,72 @@ func _level_up() -> void:
 	current_xp -= xp_to_next_level
 	player_level += 1
 	xp_to_next_level = _calculate_xp_for_level(player_level)
-	var unlock = LEVEL_UNLOCKS.get(player_level, "")
+	var unlock := describe_unlocks(player_level)
 	emit_signal("level_up", player_level, unlock)
 	print("[Progression] Level up! Now level %d" % player_level)
 	if unlock != "":
 		print("[Progression] Unlocked: %s" % unlock)
+
+# What reaching a level really opens, read from the same data that opens it:
+# [{"id", "name", "icon" or "building", "text"}], the biggest news first.
+const FEATURE_INFO: Dictionary = {
+	"forage":   ["Foraging", "forage", "Gather food and herbs in the wild"],
+	"kitchen":  ["The Kitchen", "kitchen", "Cook what your people ask for"],
+	"fish":     ["Fishing", "../icons/fish", "Cast a line in the river or the lake"],
+	"ledger":   ["The Ledger", "ledger", "See where your gold comes from"],
+	"festival": ["Festivals", "festival", "Host one every season"],
+}
+
+func unlocks_at(level: int) -> Array:
+	var out: Array = []
+	for id in UnlockManager.FEATURES:
+		var f: Dictionary = UnlockManager.FEATURES[id]
+		if int(f["level"]) != level or not FEATURE_INFO.has(id):
+			continue
+		var text: String = FEATURE_INFO[id][2]
+		var needs := ""
+		if f.has("building") and not BuildingManager.has_building_type(f["building"]):
+			needs = str(DataManager.get_building(f["building"]).get("name", f["building"]))
+			text = "Once you have a %s" % needs
+		out.append({"id": id, "name": FEATURE_INFO[id][0], "icon": FEATURE_INFO[id][1], "text": text, "needs": needs})
+	var raise: Array = []
+	for id in DataManager.buildings.get("buildings", {}):
+		var data := DataManager.get_building(id)
+		var unlock = data.get("unlock", null)
+		if unlock is Dictionary and unlock.has("player_level"):
+			var base := int(unlock["player_level"])
+			if base == level and level > 1:
+				out.append({"id": id, "name": data["name"], "building": id, "text": "You can build one"})
+			elif unlock.has("count_per_5_levels") and level > base and (level - base) % 5 == 0:
+				out.append({"id": id, "name": "Another %s" % data["name"], "building": id, "text": "You can build one more"})
+		for t in data.get("tiers", []):
+			var cond = t.get("unlock_condition", null)
+			if int(t.get("tier", 1)) > 1 and cond is Dictionary and int(cond.get("player_level", 0)) == level:
+				var tier: String = ["", "I", "II", "III"][int(t["tier"])]
+				var text := "Can be raised to tier %s from level 3" % tier
+				if cond.has("town_hall_tier"):
+					text += ", with a tier %s Town Hall" % ["", "I", "II", "III"][int(cond["town_hall_tier"])]
+				raise.append({"id": id, "name": "Tier %s %s" % [tier, data["name"]], "building": id, "text": text})
+	# New places are only news to someone who already forages or fishes.
+	for e in [[ForageManager.GROUNDS, "forage", "forage", "A new place to forage"], [FishingManager.WATERS, "fish", "../icons/fish", "New water to fish"]]:
+		for id in e[0]:
+			if int(e[0][id].get("min_level", 1)) == level and level > int(UnlockManager.FEATURES[e[1]]["level"]):
+				out.append({"id": id, "name": e[0][id]["name"], "icon": e[2], "text": e[3]})
+	out.append_array(raise)
+	return out
+
+# Buildings a Town Hall of this level (1 to 9, over all tiers) lets you build. The
+# old port isn't one: it's there from the start, to be repaired whenever you like.
+func town_hall_opens(level: int) -> Array:
+	var out: Array = []
+	for id in DataManager.buildings.get("buildings", {}):
+		var unlock = DataManager.get_building(id).get("unlock", null)
+		if id != "trade_port" and unlock is Dictionary and int(unlock.get("town_hall_level", 0)) == level:
+			out.append(id)
+	return out
+
+func describe_unlocks(level: int) -> String:
+	return ", ".join(PackedStringArray(unlocks_at(level).map(func(u): return u["name"])))
 
 func _calculate_xp_for_level(level: int) -> float:
 	# Each level requires more XP — exponential curve

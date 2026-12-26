@@ -25,7 +25,7 @@ func _ready() -> void:
 	_title = UIKit.label("", "H2")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	head.add_child(UIKit.close_button(_slide_out, 58))
+	head.add_child(UIKit.close_button(_slide_out))
 	col.add_child(head)
 	_row = UIKit.hbox(8)
 	col.add_child(_row)

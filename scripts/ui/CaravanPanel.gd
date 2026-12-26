@@ -62,13 +62,13 @@ func _deal(index: int) -> PanelContainer:
 	row.add_child(_side("You give", give_res, give, "have %s" % UIKit.num(floorf(have)), have >= give))
 	row.add_child(UIKit.glyph_rect("arrow", 40, Color("a87b3c")))
 	row.add_child(_side("You get", get_res, gets, "Gold" if get_res == "gold" else ResourceManager.get_item_label(get_res), true))
-	var b: Button
+	var b: KitButton
 	if taken:
 		b = UIKit.button("Traded", "paper", Callable(), "check", Vector2(170, 80))
-		b.disabled = true
+		b.block("You've already made this trade.")
 	else:
 		b = UIKit.button("Trade", "green", func(): _on_trade(index), "", Vector2(170, 80))
-		b.disabled = have < give
+		b.block(UIKit.missing({give_res: give}))
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(b)
 	return card

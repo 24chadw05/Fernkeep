@@ -68,7 +68,8 @@ func _on_new_season(_season: String, _year: int) -> void:
 	emit_signal("festival_state_changed")
 	var f := current_festival()
 	if not f.is_empty():
-		SignalBus.show_notification.emit("%s has begun — host it from the festival banner!" % f.get("name", "A festival"))
+		if UnlockManager.is_open("festival"):
+			SignalBus.show_notification.emit("%s has begun. Host it from the festival banner." % f.get("name", "A festival"))
 
 func current_festival() -> Dictionary:
 	return FESTIVALS.get(TimeManager.get_season_name(), {})

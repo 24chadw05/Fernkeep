@@ -61,7 +61,7 @@ func _pick(list: VBoxContainer) -> void:
 		col.add_child(UIKit.centered(UIKit.label(ResourceManager.get_item_label(r), "Small")))
 		col.add_child(UIKit.centered(UIKit.label("worth %s" % UIKit.amount(MarketManager.get_current_value(r)), "Caption", UIKit.GOLD)))
 		var b := UIKit.button("Laid out" if on else "Lay out", "gold" if on else "paper", _toggle.bind(r), "", Vector2(150, 60))
-		b.disabled = not on and _picked.size() >= StallManager.GOODS
+		b.block("The stall holds %d goods. Take one back first." % StallManager.GOODS if not on and _picked.size() >= StallManager.GOODS else "")
 		col.add_child(b)
 		g.add_child(card)
 	list.add_child(g)
@@ -69,7 +69,7 @@ func _pick(list: VBoxContainer) -> void:
 		win.footer.add_child(UIKit.chip("star", "Best day: %s gold" % UIKit.num(StallManager.best_day), "gold"))
 	win.footer.add_child(UIKit.spacer(10))
 	var go := UIKit.button("Open the stall", "green", _open, "", Vector2(300, 84))
-	go.disabled = _picked.is_empty()
+	go.block("Lay out something to sell first." if _picked.is_empty() else "")
 	win.footer.add_child(go)
 
 func _toggle(r: String) -> void:

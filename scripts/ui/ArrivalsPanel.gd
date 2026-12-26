@@ -65,7 +65,8 @@ func _card(npc: NPC, can_accept: bool) -> Control:
 
 	var buttons := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
 	var accept := UIKit.button("Welcome", "green", func(): CitizenManager.accept_arrival(npc), "", Vector2(176, 70))
-	accept.disabled = not can_accept
+	accept.block("" if can_accept else ("No free bed. Build or upgrade a house first." if CitizenManager.get_available_housing_count() <= 0
+		else "The town is full. Upgrade the Town Hall to welcome more."))
 	accept.tooltip_text = "" if can_accept else "No room yet"
 	buttons.add_child(accept)
 	buttons.add_child(UIKit.button("Turn away", "paper", func(): CitizenManager.decline_arrival(npc), "", Vector2(176, 62)))
